@@ -18,7 +18,11 @@ export interface NextStepGuide {
   action: GuideActionType;
 }
 
-const STORY_KEY_DAYS = [1, 2, 3, 4, 7, 8, 26, 27, 29, 31, 34, 35, 40, 42, 47, 83, 85, 86, 87, 90, 91, 92, 93, 95, 96, 98];
+const STORY_KEY_DAYS = [
+  1, 2, 3, 4, 7, 8, 26, 27, 29, 31, 34, 35, 40, 42, 47, 83, 85, 86, 87, 90, 91, 92, 93, 95, 96, 98,
+  105, 106, 110, 112, 122, 123, 125, 128, 131, 133, 139, 145, 148, 152, 158, 160, 161, 163, 170,
+  176, 183, 189, 194, 196, 204, 212, 225, 232, 246, 251, 258, 279, 280,
+];
 
 export function getNextStoryUnlockDay(day: number): number | null {
   return STORY_KEY_DAYS.find((d) => d > day) ?? null;
@@ -77,6 +81,18 @@ export function getNextStepGuide(s: SaveState): NextStepGuide {
       ctaLabel: 'Lanjut Cerita',
       tone: 'story',
       action: { type: 'advance_phase' },
+    };
+  }
+
+  // 4b. Season 1 completed -> prompt to start Season 2!
+  if (s.season1Completed && !s.season2Completed && s.day < 105) {
+    return {
+      shortLabel: 'Mulai Musim 2 (Bab 7)!',
+      title: 'Musim 2: Bertiga Siap Dimulai!',
+      detail: 'Semua pilihan Musim 1 tersimpan. Lanjut ke Bab 7 (Hari 105) untuk memilih jalur Bertiga atau Jalur Berdua.',
+      ctaLabel: 'Mulai Musim 2',
+      tone: 'story',
+      action: { type: 'modal', modal: 'season1_end' },
     };
   }
 
@@ -141,8 +157,8 @@ export function getNextStepGuide(s: SaveState): NextStepGuide {
     };
   }
 
-  // 9. Active workday / weekend progression
-  if (!s.season1Completed && s.day < 98) {
+  // 9. Active workday / weekend progression (Musim 1 & Musim 2)
+  if (!s.season2Completed && s.day < 280) {
     const nextStory = getNextStoryUnlockDay(s.day);
     return {
       shortLabel: cal.isWeekend ? 'Aktivitas Akhir Pekan' : `Lanjut: ${s.phase === 'pagi' ? 'Berangkat' : s.phase === 'berangkat' ? 'Kerja' : s.phase === 'kerja' ? 'Pulang' : 'Obrolan'}`,
@@ -156,13 +172,14 @@ export function getNextStepGuide(s: SaveState): NextStepGuide {
     };
   }
 
+  const endLabel = s.flags.ENDING_TYPE ? `Ending ${s.flags.ENDING_TYPE}` : 'Tamat';
   return {
-    shortLabel: 'Bebas Main di Desa',
-    title: 'Musim 1 Selesai — Mode Bebas!',
-    detail: 'Kalian bebas mendekorasi rumah, masak 7 resep Sunda, atau tingkatkan hubungan warga sambil menunggu Musim 2.',
-    ctaLabel: 'Lihat Cerita',
-    tone: 'mission',
-    action: { type: 'modal', modal: 'missions' },
+    shortLabel: `Mode Bebas (${endLabel})`,
+    title: `Musim 2 Selesai (${endLabel}) — Mode Bebas!`,
+    detail: 'Kalian bebas mendekorasi rumah, masak 7 resep Sunda, atau tingkatkan hubungan warga sambil menyimpan Lampu Semesta.',
+    ctaLabel: 'Lihat Ending',
+    tone: 'reward',
+    action: { type: 'modal', modal: 'season2_end' },
   };
 }
 

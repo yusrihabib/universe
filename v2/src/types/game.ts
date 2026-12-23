@@ -89,6 +89,21 @@ export interface StoryFlags {
   DUA_CELENGAN_ACTIVE: boolean;
   PS5_BEKAS_RISK_DAY: number;
   WARGA_TETAP: boolean;
+  // Musim 2 flags (Bab 7-12 & Jalur Berdua)
+  TANPA_ANAK_PERMANEN?: boolean;
+  JALUR_BERDUA?: boolean;
+  NEXT_BABY_ASK_DAY?: number;
+  BABY_NAME?: string;
+  SIAP_LAHIRAN?: number;
+  BAYI_BAGI_JADWAL?: 'bagi' | 'istri' | 'suami' | '';
+  KANTOR_PENDAM?: boolean;
+  WARUNG_TYPE?: 'none' | 'sunda' | 'maya' | 'ratna';
+  WARUNG_PLAN?: 'none' | 'resign' | 'weekend' | 'asep';
+  WARUNG_UTANG_RULE?: boolean;
+  MANGGA_CURI?: boolean;
+  BAB12_PLAN?: 0 | 1 | 2 | 3;
+  ENDING_TYPE?: '' | 'A' | 'B' | 'C';
+  KUCING_CICILAN?: boolean;
 }
 
 export type BedType = 'none' | 'lipat' | 'bekas_raka' | 'baru';
@@ -232,7 +247,10 @@ export type ActiveModal =
   | 'npcs'
   | 'mailbox'
   | 'settings'
-  | 'season1_end';
+  | 'season1_end'
+  | 'baby_name'
+  | 'birth_bag'
+  | 'season2_end';
 
 export interface SaveState {
   version: number;
@@ -244,9 +262,10 @@ export interface SaveState {
   phase: DayPhase;
   clockMinutes: number; // 300 (05:00) .. 1380 (23:00)
   weather: Weather;
-  chapter: number; // 1..6 for Musim 1
-  season: number; // 1
+  chapter: number; // 1..12
+  season: number; // 1..2
   season1Completed: boolean;
+  season2Completed?: boolean;
   freePlay: boolean;
   spotlightDone: boolean;
   spotlightStep: number; // -1 when inactive, 0..5 during tour

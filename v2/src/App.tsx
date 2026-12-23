@@ -24,7 +24,7 @@ import {
   syncV2MoneyToV1,
   syncV2YardToV1,
 } from './bridge/v1Bridge';
-import { CHAPTERS_SEASON_1, buildStoryScene } from './data/chapters';
+import { CHAPTERS_ALL, buildStoryScene } from './data/chapters';
 import { StoryModal } from './components/StoryModal';
 import { SpotlightTour } from './components/SpotlightTour';
 import { SunnyPhone } from './components/SunnyPhone';
@@ -34,6 +34,7 @@ import { MissionsModal } from './components/MissionsModal';
 import { FurnitureModal } from './components/FurnitureModal';
 import { BudgetModal } from './components/BudgetModal';
 import { NpcModal } from './components/NpcModal';
+import { Season2Modals } from './components/Season2Modals';
 import { FloatingJoystick } from './components/FloatingJoystick';
 import { getNextStepGuide, type GuideActionType } from './data/guidance';
 
@@ -65,6 +66,7 @@ export default function App() {
   const advancePhase = useGameStore((s) => s.advancePhase);
   const sleepNextDay = useGameStore((s) => s.sleepNextDay);
   const skipToNextStoryDay = useGameStore((s) => s.skipToNextStoryDay);
+  const startSeason2 = useGameStore((s) => s.startSeason2);
   const setModal = useGameStore((s) => s.setModal);
   const brushTeeth = useGameStore((s) => s.brushTeeth);
   const clearToast = useGameStore((s) => s.clearToast);
@@ -246,7 +248,7 @@ export default function App() {
   const activeChar = activeRole === 'suami' ? suami : istri;
   const displayName = v1PlayerNick || activeChar.name;
   const cal = getCalendarInfo(day);
-  const chapterMeta = CHAPTERS_SEASON_1[Math.min(CHAPTERS_SEASON_1.length - 1, Math.max(0, chapter - 1))];
+  const chapterMeta = CHAPTERS_ALL[Math.min(CHAPTERS_ALL.length - 1, Math.max(0, chapter - 1))];
   const claimableCount = missions.filter((m) => !m.claimed && m.progress >= m.target).length;
   const hasJengkolBreath = suami.jengkolBreathUntilDay > day || istri.jengkolBreathUntilDay > day;
 
@@ -295,7 +297,7 @@ export default function App() {
       )}
 
       {/* Compact Top-Left Profile + 4 Emotions + v2 Panel — AUTO-HIDDEN when HP, Mode Tata, or any v1 panel/dialog is open! */}
-      {!v1UiBlocking && !activeModal && (
+      {!v1UiBlocking && !activeModal && !activeScene && (
         <div className="v2-bar">
           <div className="v2-bar-top">
             <button
@@ -356,7 +358,7 @@ export default function App() {
               {isSleepTime ? <Moon size={12} /> : <Sun size={12} />}
               <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{phaseActionLabel}</span>
             </button>
-            {day >= 8 && day < 98 && (
+            {day >= 8 && day < 280 && (
               <button
                 className="btn sm"
                 onClick={skipToNextStoryDay}
@@ -408,6 +410,7 @@ export default function App() {
       <FurnitureModal />
       <BudgetModal />
       <NpcModal />
+      <Season2Modals />
 
       {/* Akhir Musim 1 Celebration Modal */}
       {activeModal === 'season1_end' && (
@@ -434,13 +437,18 @@ export default function App() {
                 <div>• Pangandaran: <b>{flags.PANGANDARAN ? 'YA ✓' : 'TIDAK'}</b> · PS5: <b>{flags.PS5 ? 'YA ✓' : 'TIDAK'}</b></div>
                 <div>• Bela Pasangan: <b>{flags.BELA_PASANGAN ? 'YA ✓' : 'TIDAK'}</b> · Saldo: <b>{formatRp(money)}</b></div>
               </div>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <button className="btn primary" style={{ flex: 1 }} onClick={() => setModal(null)}>
-                  Lanjut Main Bebas di Desa Sunnyvale
+              <div style={{ display: 'grid', gap: 8 }}>
+                <button className="btn sage" style={{ width: '100%' }} onClick={startSeason2}>
+                  <Sparkles size={15} /> Mulai Musim 2: Bertiga (Bab 7 · Hari 105)
                 </button>
-                <button className="btn sm" onClick={resetSave}>
-                  Reset v2
-                </button>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button className="btn primary" style={{ flex: 1 }} onClick={() => setModal(null)}>
+                    Main Bebas Dulu
+                  </button>
+                  <button className="btn sm" onClick={resetSave}>
+                    Reset v2
+                  </button>
+                </div>
               </div>
             </div>
           </div>

@@ -17,10 +17,15 @@ export const CHAPTERS_SEASON_1: ChapterMeta[] = [
   { no: 6, title: 'Mertua Datang', daysLabel: 'Hari 92–98', summary: 'Mamah menginap seminggu bawa karung beras, drama dapur, cerita masa lalu Mamah, & Akhir Musim 1.', rewardText: 'Cobek Warisan + Akhir Musim 1' },
 ];
 
+import { CHAPTERS_SEASON_2, buildSeason2Scene } from './chaptersSeason2';
+
+export const CHAPTERS_ALL: ChapterMeta[] = [...CHAPTERS_SEASON_1, ...CHAPTERS_SEASON_2];
+
 export function fillVars(text: string, s: SaveState): string {
   return text
     .replaceAll('{SUAMI}', s.suami.name)
     .replaceAll('{ISTRI}', s.istri.name)
+    .replaceAll('{BAYI}', s.flags.BABY_NAME || 'Dedek')
     .replaceAll('{KERJA_SUAMI}', s.suami.career.companyName || 'Kantor')
     .replaceAll('{KERJA_ISTRI}', s.istri.career.companyName || 'Tempat Kerja');
 }
@@ -796,7 +801,7 @@ export function buildStoryScene(sceneId: string, s: SaveState): ActiveScene | nu
       };
 
     default:
-      return null;
+      return buildSeason2Scene(sceneId, s);
   }
 }
 

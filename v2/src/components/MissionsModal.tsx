@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ArrowRight, BookOpen, CheckCircle2, FastForward, Sparkles, Target, X } from 'lucide-react';
 import { formatRp, useGameStore } from '../store/useGameStore';
-import { CHAPTERS_SEASON_1 } from '../data/chapters';
+import { CHAPTERS_ALL } from '../data/chapters';
 import { ROLE_DUTY_SUMMARY } from '../data/dailyContent';
 import {
   getMissionDirectAction,
@@ -20,11 +20,13 @@ export function MissionsModal() {
     chapter,
     day,
     loveCoins,
+    season2Completed,
     claimMission,
     doRoleMissionAction,
     advancePhase,
     sleepNextDay,
     skipToNextStoryDay,
+    startSeason2,
     monthlyMissionMoneyEarned,
   } = state;
 
@@ -113,7 +115,7 @@ export function MissionsModal() {
               >
                 <ArrowRight size={13} /> {guide.ctaLabel}
               </button>
-              {nextStoryDay && day < 98 && (
+              {nextStoryDay && day < 280 && (
                 <button
                   className="btn sm"
                   onClick={() => {
@@ -126,7 +128,7 @@ export function MissionsModal() {
               )}
             </div>
             <small style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--muted)' }}>
-              💡 Ikuti <b>Cerita (Bab 1–6)</b> agar alur rumah tangga maju. Misi Harian bersifat tambahan untuk mengumpulkan Koin Cinta.
+              💡 Ikuti <b>Cerita (Bab 1–12)</b> agar alur rumah tangga maju dari Musim 1 sampai Musim 2. Misi Harian bersifat tambahan untuk Koin Cinta.
             </small>
           </div>
 
@@ -167,7 +169,7 @@ export function MissionsModal() {
               Bulanan
             </button>
             <button className={`tab-btn ${tab === 'cerita' ? 'active' : ''}`} onClick={() => setTab('cerita')}>
-              Cerita (Bab 1–6)
+              Cerita (Bab 1–12)
             </button>
           </div>
 
@@ -175,38 +177,56 @@ export function MissionsModal() {
             <>
               <div className="sub-card" style={{ background: '#FFFBF2' }}>
                 <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)' }}>
-                  Kamu sekarang di <b>Hari {day} · Bab {chapter}</b>.{' '}
-                  {nextStoryDay ? (
+                  Kamu sekarang di <b>Hari {day} · Bab {chapter}</b> (Musim {chapter >= 7 ? 2 : 1}).{' '}
+                  {season2Completed ? (
+                    <>Semua adegan Musim 1 &amp; Musim 2 sudah selesai!</>
+                  ) : nextStoryDay ? (
                     <>
                       Adegan cerita utama berikutnya terbuka di <b>Hari {nextStoryDay}</b>.
                     </>
                   ) : (
-                    <>Semua adegan Musim 1 sudah terbuka!</>
+                    <>Semua adegan sudah terbuka!</>
                   )}
                 </div>
-                {nextStoryDay && day < 98 && (
-                  <button
-                    className="btn primary sm"
-                    onClick={() => {
-                      setModal(null);
-                      skipToNextStoryDay();
-                    }}
-                  >
-                    <FastForward size={13} /> Langsung ke Adegan Hari {nextStoryDay}
-                  </button>
-                )}
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {nextStoryDay && day < 280 && (
+                    <button
+                      className="btn primary sm"
+                      onClick={() => {
+                        setModal(null);
+                        skipToNextStoryDay();
+                      }}
+                    >
+                      <FastForward size={13} /> Langsung ke H{nextStoryDay}
+                    </button>
+                  )}
+                  {day < 105 && (
+                    <button
+                      className="btn sage sm"
+                      onClick={() => {
+                        startSeason2();
+                      }}
+                    >
+                      <Sparkles size={13} /> Mulai Musim 2 (Bab 7 · H105)
+                    </button>
+                  )}
+                </div>
               </div>
-              {CHAPTERS_SEASON_1.map((c) => {
-                const status = c.no < chapter ? 'Selesai ✓' : c.no === chapter ? 'Aktif Sekarang ▶' : 'Belum Terbuka';
+
+              <div style={{ fontSize: 11, fontWeight: 900, color: 'var(--terracotta)', letterSpacing: 0.4 }}>
+                MUSIM 1 · PENGANTIN BARU (BAB 1–6)
+              </div>
+              {CHAPTERS_ALL.filter((c) => c.no <= 6).map((c) => {
+                const status = c.no < chapter ? 'Selesai ✓' : c.no === chapter ? 'Aktif ▶' : 'Terkunci';
                 return (
                   <div key={c.no} className={`sub-card ${c.no === chapter ? 'highlight' : ''}`}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
-                      <strong style={{ fontFamily: 'var(--v2-display)', fontSize: 14.5 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: '2px 8px' }}>
+                      <strong style={{ fontFamily: 'var(--v2-display)', fontSize: 14 }}>
                         Bab {c.no}: {c.title}
                       </strong>
                       <span
                         style={{
-                          fontSize: 10.5,
+                          fontSize: 10,
                           fontWeight: 800,
                           whiteSpace: 'nowrap',
                           color: c.no < chapter ? 'var(--sage)' : c.no === chapter ? 'var(--terracotta)' : 'var(--muted)',
@@ -215,7 +235,35 @@ export function MissionsModal() {
                         {status} ({c.daysLabel})
                       </span>
                     </div>
-                    <p style={{ margin: 0, fontSize: 12, color: 'var(--muted)', fontWeight: 700 }}>{c.summary}</p>
+                    <p style={{ margin: 0, fontSize: 11.5, color: 'var(--muted)', fontWeight: 700 }}>{c.summary}</p>
+                    <small style={{ fontWeight: 800, color: 'var(--terracotta)' }}>Hadiah: {c.rewardText}</small>
+                  </div>
+                );
+              })}
+
+              <div style={{ fontSize: 11, fontWeight: 900, color: 'var(--sage)', letterSpacing: 0.4, marginTop: 4 }}>
+                MUSIM 2 · BERTIGA / JALUR BERDUA (BAB 7–12)
+              </div>
+              {CHAPTERS_ALL.filter((c) => c.no >= 7).map((c) => {
+                const status = c.no < chapter || season2Completed ? 'Selesai ✓' : c.no === chapter ? 'Aktif ▶' : 'Belum Terbuka';
+                return (
+                  <div key={c.no} className={`sub-card ${c.no === chapter && !season2Completed ? 'highlight' : ''}`}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', flexWrap: 'wrap', gap: '2px 8px' }}>
+                      <strong style={{ fontFamily: 'var(--v2-display)', fontSize: 14 }}>
+                        Bab {c.no}: {c.title}
+                      </strong>
+                      <span
+                        style={{
+                          fontSize: 10,
+                          fontWeight: 800,
+                          whiteSpace: 'nowrap',
+                          color: c.no < chapter || season2Completed ? 'var(--sage)' : c.no === chapter ? 'var(--terracotta)' : 'var(--muted)',
+                        }}
+                      >
+                        {status} ({c.daysLabel})
+                      </span>
+                    </div>
+                    <p style={{ margin: 0, fontSize: 11.5, color: 'var(--muted)', fontWeight: 700 }}>{c.summary}</p>
                     <small style={{ fontWeight: 800, color: 'var(--terracotta)' }}>Hadiah: {c.rewardText}</small>
                   </div>
                 );
