@@ -9,10 +9,12 @@ export default defineConfig({
     emptyOutDir: false,
     assetsDir: 'assets',
     rollupOptions: {
+      input: 'src/main.tsx',
       output: {
-        entryFileNames: 'assets/v2-[name]-[hash].js',
-        chunkFileNames: 'assets/v2-[name]-[hash].js',
-        assetFileNames: 'assets/v2-[name]-[hash].[ext]',
+        entryFileNames: 'assets/v2-overlay.js',
+        chunkFileNames: 'assets/v2-chunk-[hash].js',
+        assetFileNames: (assetInfo) =>
+          assetInfo.name?.endsWith('.css') ? 'assets/v2-overlay.css' : 'assets/v2-[name]-[hash].[ext]',
       },
     },
   },

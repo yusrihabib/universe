@@ -1,50 +1,58 @@
 import { useEffect, useState } from 'react';
 import { useGameStore } from '../store/useGameStore';
+import { openV1Panel } from '../bridge/v1Bridge';
 
 interface TourStepDef {
   selector: string;
   title: string;
   desc: string;
-  openModalOnAction?: 'budget' | 'phone' | 'missions' | 'furniture';
+  v1Panel?: string;
+  v1PanelData?: string;
+  v2Modal?: 'budget' | 'missions' | 'furniture' | 'cooking' | 'career';
   actionLabel?: string;
 }
 
 const STEPS: TourStepDef[] = [
   {
-    selector: '[data-tour="clock"]',
-    title: '1/6 · Jam & Kalender 28 Hari',
-    desc: '1 bulan = 28 hari. Gajian tiap Hari 26 (Jumat), tagihan tiap Hari 29. Gunakan tombol fase di bawah layar untuk lanjut cepat!',
+    selector: '.pill.me, .me-info',
+    title: '1/6 · Profil & Kebutuhan Karakter',
+    desc: 'Ketuk di sini untuk cek Level, Ganti Baju, Pengaturan, serta pantau Energi (E), Kenyang (K), dan Mood (M) karaktermu.',
+    v1Panel: 'profile',
+    actionLabel: 'Intip Profil',
   },
   {
-    selector: '[data-tour="wallet"]',
-    title: '2/6 · Dompet, Buku Kas & Tagihan Pajak',
-    desc: 'Ketuk saldo ini untuk melihat Buku Kas, Sistem Amplop, Dua Celengan, dan membayar Tagihan/Pajak bulanan.',
-    openModalOnAction: 'budget',
-    actionLabel: 'Intip Buku Kas',
+    selector: '.pill.coins',
+    title: '2/6 · Dompet, Tabungan & Bayar Pajak Bulanan',
+    desc: 'Saldo rumah tangga ada di sini! Ketuk untuk menabung bersama & membayar Tagihan/Pajak bulanan (Listrik, WiFi, PDAM, PBB) mulai Hari 29.',
+    v1Panel: 'wallet',
+    v1PanelData: 'tagihan',
+    actionLabel: 'Lihat Tab Tagihan',
   },
   {
-    selector: '[data-tour="emotions"]',
-    title: '3/6 · 4 Emosi (Mesin Drama)',
-    desc: 'Pantau Lelah, Kesal, Rindu, & Percaya! Jika Kesal menumpuk sampai 40/70/90, pasangan bisa marah dengan sebab yang nyata.',
+    selector: 'button[aria-label="HP SunnyPhone"]',
+    title: '3/6 · Tombol HP (SunnyPhone & WA Sunny)',
+    desc: 'Ketuk tombol HP ini untuk membuka WA Sunny (grup Warga Sunnyvale & chat pasangan), Shoppy, SunnyJek, dan e-wallet!',
+    v1Panel: 'phone',
+    actionLabel: 'Buka HP Sekarang',
   },
   {
-    selector: '[data-tour="mission"]',
-    title: '4/6 · Misi Cerita & Klaim Koin Cinta',
-    desc: 'Ikuti alur Bab 1–6 di kotak ini. Buka Jurnal untuk menekan tombol KLAIM Koin Cinta (bonus +50% kalau Klaim Berdua!).',
-    openModalOnAction: 'missions',
-    actionLabel: 'Buka Misi',
+    selector: '.dock',
+    title: '4/6 · Menu Utama Desa (Dunia, Jurnal, Tas, Keluarga)',
+    desc: 'Gunakan dock ini untuk buka Peta Desa (Dunia), cek Misi (Jurnal), isi Tas, serta mengelola Keluarga & Rumah.',
   },
   {
-    selector: '[data-tour="phone"]',
-    title: '5/6 · HP SunnyPhone & Grup WA Warga',
-    desc: 'Ketuk tombol HP ini untuk membuka Grup WA Warga Sunnyvale, Slip Gaji bulanan, Kotak Surat hadiah, dan Radio Rumah!',
-    openModalOnAction: 'phone',
-    actionLabel: 'Coba Buka HP',
+    selector: '.v2-bar',
+    title: '5/6 · Panel Cerita v2 (Bab 1–6, 4 Emosi & Masak Sunda)',
+    desc: 'Ini pusat petualangan v2! Pantau 4 emosi (Lelah, Kesal, Rindu, Percaya), lanjutkan naskah Bab 1–6, masak 7 resep Sunda, CV & interview, dan klaim Koin Cinta.',
+    v2Modal: 'missions',
+    actionLabel: 'Buka Misi v2',
   },
   {
-    selector: '[data-tour="dock"]',
-    title: '6/6 · Menu Bawah: Rumah, Masak, Karier, Warga',
-    desc: 'Beli furnitur berdua [PILIH: BERDUA], masak 7 resep Sunda autentik, kirim CV & interview kerja, serta kunjungi 9 tetangga!',
+    selector: '.v2-furn-btn',
+    title: '6/6 · Furnitur [PILIH: BERDUA] dari Rumah Kosong',
+    desc: 'Rumahmu mulai benar-benar kosong! Kumpulkan Koin Cinta lalu ajukan furnitur di sini—setelah disepakati berdua, barangnya langsung muncul di rumah 3D!',
+    v2Modal: 'furniture',
+    actionLabel: 'Lihat Katalog',
   },
 ];
 
@@ -64,8 +72,12 @@ export function SpotlightTour() {
       else setRect(null);
     };
     update();
+    const t = setTimeout(update, 180);
     window.addEventListener('resize', update);
-    return () => window.removeEventListener('resize', update);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener('resize', update);
+    };
   }, [step]);
 
   if (step < 0 || step >= STEPS.length) return null;
@@ -83,21 +95,21 @@ export function SpotlightTour() {
 
   const vw = window.innerWidth;
   const vh = window.innerHeight;
-  const tipWidth = Math.min(330, vw - 24);
-  const placeAbove = rect ? rect.bottom > vh * 0.58 : false;
+  const tipWidth = Math.min(340, vw - 24);
+  const placeAbove = rect ? rect.bottom > vh * 0.56 : false;
   const tipLeft = rect
     ? Math.max(12, Math.min(vw - tipWidth - 12, rect.left + rect.width / 2 - tipWidth / 2))
     : Math.max(12, (vw - tipWidth) / 2);
   const tipTop = rect
     ? placeAbove
-      ? Math.max(12, rect.top - 178)
-      : Math.min(vh - 190, rect.bottom + 14)
-    : vh * 0.45;
+      ? Math.max(12, rect.top - 186)
+      : Math.min(vh - 196, rect.bottom + 14)
+    : vh * 0.42;
 
   return (
-    <div className="spotlight-overlay" role="dialog" aria-label="Panduan Interaktif">
-      <div className="spotlight-ring" style={ringStyle} />
-      <div className="spotlight-tip" style={{ left: tipLeft, top: tipTop }}>
+    <div className="v2-spotlight-overlay" role="dialog" aria-label="Panduan Visual Interaktif">
+      <div className="v2-spotlight-ring" style={ringStyle} />
+      <div className="v2-spotlight-tip" style={{ left: tipLeft, top: tipTop }}>
         <h4>{cur.title}</h4>
         <p>{cur.desc}</p>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
@@ -105,19 +117,20 @@ export function SpotlightTour() {
             Lewati
           </button>
           <div style={{ display: 'flex', gap: 6 }}>
-            {cur.openModalOnAction && (
+            {cur.actionLabel && (
               <button
                 className="btn sm gold"
                 onClick={() => {
                   skipSpotlight();
-                  setModal(cur.openModalOnAction!);
+                  if (cur.v1Panel) openV1Panel(cur.v1Panel, cur.v1PanelData);
+                  else if (cur.v2Modal) setModal(cur.v2Modal);
                 }}
               >
                 {cur.actionLabel}
               </button>
             )}
             <button className="btn primary sm" onClick={nextSpotlight}>
-              {step === STEPS.length - 1 ? 'Mulai Main!' : 'Lanjut →'}
+              {step === STEPS.length - 1 ? 'Siap Bermain!' : 'Lanjut →'}
             </button>
           </div>
         </div>
