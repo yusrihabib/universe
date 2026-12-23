@@ -1,28 +1,77 @@
 import { useState } from 'react';
-import { BookOpen, CheckCircle2, Sparkles, X } from 'lucide-react';
+import { ArrowRight, BookOpen, CheckCircle2, FastForward, Sparkles, Target, X } from 'lucide-react';
 import { formatRp, useGameStore } from '../store/useGameStore';
 import { CHAPTERS_SEASON_1 } from '../data/chapters';
 import { ROLE_DUTY_SUMMARY } from '../data/dailyContent';
+import {
+  getMissionDirectAction,
+  getNextStepGuide,
+  getNextStoryUnlockDay,
+  type GuideActionType,
+} from '../data/guidance';
 
 export function MissionsModal() {
-  const activeModal = useGameStore((s) => s.activeModal);
-  const setModal = useGameStore((s) => s.setModal);
-  const activeRole = useGameStore((s) => s.activeRole);
-  const missions = useGameStore((s) => s.missions);
-  const chapter = useGameStore((s) => s.chapter);
-  const loveCoins = useGameStore((s) => s.loveCoins);
-  const claimMission = useGameStore((s) => s.claimMission);
-  const doRoleMissionAction = useGameStore((s) => s.doRoleMissionAction);
-  const monthlyMissionMoneyEarned = useGameStore((s) => s.monthlyMissionMoneyEarned);
+  const state = useGameStore();
+  const {
+    activeModal,
+    setModal,
+    activeRole,
+    missions,
+    chapter,
+    day,
+    loveCoins,
+    claimMission,
+    doRoleMissionAction,
+    advancePhase,
+    sleepNextDay,
+    skipToNextStoryDay,
+    monthlyMissionMoneyEarned,
+  } = state;
 
   const [tab, setTab] = useState<'cerita' | 'harian' | 'mingguan' | 'bulanan'>('harian');
 
   if (activeModal !== 'missions') return null;
 
+  const runAction = (action: GuideActionType) => {
+    if (action.type === 'modal') {
+      setModal(action.modal);
+    } else if (action.type === 'do_mission') {
+      doRoleMissionAction(action.missionId);
+    } else if (action.type === 'advance_phase') {
+      setModal(null);
+      advancePhase();
+    } else if (action.type === 'sleep') {
+      setModal(null);
+      sleepNextDay();
+    } else if (action.type === 'skip_story') {
+      setModal(null);
+      skipToNextStoryDay();
+    }
+  };
+
   const roleMeta = ROLE_DUTY_SUMMARY[activeRole];
+  const guide = getNextStepGuide(state);
+  const nextStoryDay = getNextStoryUnlockDay(day);
   const list = missions.filter(
     (m) => m.scope === tab && (!m.roleOnly || m.roleOnly === 'berdua' || m.roleOnly === activeRole)
   );
+
+  const guideBg =
+    guide.tone === 'urgent'
+      ? '#FFF0E6'
+      : guide.tone === 'reward'
+      ? '#FFF8DC'
+      : guide.tone === 'story'
+      ? '#EEF6EC'
+      : '#FFF4E4';
+  const guideBorder =
+    guide.tone === 'urgent'
+      ? '#D96B38'
+      : guide.tone === 'reward'
+      ? '#D5A22E'
+      : guide.tone === 'story'
+      ? '#6C9A5E'
+      : '#C88B53';
 
   return (
     <div className="modal-backdrop" onClick={() => setModal(null)}>
@@ -37,7 +86,51 @@ export function MissionsModal() {
         </div>
 
         <div className="modal-body">
-          {/* Active Role Duty Summary Card */}
+          {/* Guided Next-Step Focus Banner — Always tells player EXACTLY what to do next! */}
+          <div
+            className="sub-card"
+            style={{
+              background: guideBg,
+              borderColor: guideBorder,
+              borderWidth: 2,
+              gap: 6,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <Target size={15} color={guideBorder} />
+              <strong style={{ fontFamily: 'var(--v2-display)', fontSize: 13.5, color: 'var(--wood-dark)' }}>
+                Fokus Sekarang: {guide.title}
+              </strong>
+            </div>
+            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', lineHeight: 1.4 }}>{guide.detail}</div>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+              <button
+                className={`btn sm ${guide.tone === 'story' ? 'sage' : guide.tone === 'reward' ? 'gold' : 'primary'}`}
+                onClick={() => {
+                  if (guide.claimMissionId) claimMission(guide.claimMissionId, false);
+                  else runAction(guide.action);
+                }}
+              >
+                <ArrowRight size={13} /> {guide.ctaLabel}
+              </button>
+              {nextStoryDay && day < 98 && (
+                <button
+                  className="btn sm"
+                  onClick={() => {
+                    setModal(null);
+                    skipToNextStoryDay();
+                  }}
+                >
+                  <FastForward size={12} /> Lompat ke Cerita H{nextStoryDay}
+                </button>
+              )}
+            </div>
+            <small style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--muted)' }}>
+              💡 Ikuti <b>Cerita (Bab 1–6)</b> agar alur rumah tangga maju. Misi Harian bersifat tambahan untuk mengumpulkan Koin Cinta.
+            </small>
+          </div>
+
+          {/* Active Role Duty Summary Card (Compact) */}
           <div
             className="sub-card"
             style={{
@@ -46,10 +139,10 @@ export function MissionsModal() {
             }}
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-              <strong style={{ fontFamily: 'var(--v2-display)', fontSize: 14 }}>{roleMeta.label}</strong>
+              <strong style={{ fontFamily: 'var(--v2-display)', fontSize: 13 }}>{roleMeta.label}</strong>
               <span
                 style={{
-                  fontSize: 10,
+                  fontSize: 9.5,
                   fontWeight: 800,
                   padding: '2px 7px',
                   borderRadius: 99,
@@ -60,10 +153,7 @@ export function MissionsModal() {
                 {roleMeta.badge}
               </span>
             </div>
-            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', lineHeight: 1.4 }}>{roleMeta.focus}</div>
-            <small style={{ fontSize: 11, fontWeight: 800, color: activeRole === 'istri' ? '#B34D59' : '#2C4968' }}>
-              ✨ {roleMeta.exclusives}
-            </small>
+            <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--muted)', lineHeight: 1.35 }}>{roleMeta.focus}</div>
           </div>
 
           <div className="tab-row">
@@ -77,28 +167,55 @@ export function MissionsModal() {
               Bulanan
             </button>
             <button className={`tab-btn ${tab === 'cerita' ? 'active' : ''}`} onClick={() => setTab('cerita')}>
-              Musim 1 (Bab 1–6)
+              Cerita (Bab 1–6)
             </button>
           </div>
 
           {tab === 'cerita' ? (
             <>
-              <p style={{ margin: 0, fontSize: 12.5, fontWeight: 700, color: 'var(--muted)' }}>
-                Musim 1: Pengantin Baru (Bab 1–6). Semua pilihanmu dicatat dan terbawa sampai Musim 2–5!
-              </p>
+              <div className="sub-card" style={{ background: '#FFFBF2' }}>
+                <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)' }}>
+                  Kamu sekarang di <b>Hari {day} · Bab {chapter}</b>.{' '}
+                  {nextStoryDay ? (
+                    <>
+                      Adegan cerita utama berikutnya terbuka di <b>Hari {nextStoryDay}</b>.
+                    </>
+                  ) : (
+                    <>Semua adegan Musim 1 sudah terbuka!</>
+                  )}
+                </div>
+                {nextStoryDay && day < 98 && (
+                  <button
+                    className="btn primary sm"
+                    onClick={() => {
+                      setModal(null);
+                      skipToNextStoryDay();
+                    }}
+                  >
+                    <FastForward size={13} /> Langsung ke Adegan Hari {nextStoryDay}
+                  </button>
+                )}
+              </div>
               {CHAPTERS_SEASON_1.map((c) => {
-                const status = c.no < chapter ? 'Selesai ✓' : c.no === chapter ? 'Aktif' : 'Terkunci';
+                const status = c.no < chapter ? 'Selesai ✓' : c.no === chapter ? 'Aktif Sekarang ▶' : 'Belum Terbuka';
                 return (
                   <div key={c.no} className={`sub-card ${c.no === chapter ? 'highlight' : ''}`}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <strong style={{ fontFamily: 'var(--v2-display)', fontSize: 15 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                      <strong style={{ fontFamily: 'var(--v2-display)', fontSize: 14.5 }}>
                         Bab {c.no}: {c.title}
                       </strong>
-                      <span style={{ fontSize: 11.5, fontWeight: 800, color: c.no <= chapter ? 'var(--sage)' : 'var(--muted)' }}>
+                      <span
+                        style={{
+                          fontSize: 10.5,
+                          fontWeight: 800,
+                          whiteSpace: 'nowrap',
+                          color: c.no < chapter ? 'var(--sage)' : c.no === chapter ? 'var(--terracotta)' : 'var(--muted)',
+                        }}
+                      >
                         {status} ({c.daysLabel})
                       </span>
                     </div>
-                    <p style={{ margin: 0, fontSize: 12.5, color: 'var(--muted)', fontWeight: 700 }}>{c.summary}</p>
+                    <p style={{ margin: 0, fontSize: 12, color: 'var(--muted)', fontWeight: 700 }}>{c.summary}</p>
                     <small style={{ fontWeight: 800, color: 'var(--terracotta)' }}>Hadiah: {c.rewardText}</small>
                   </div>
                 );
@@ -106,11 +223,12 @@ export function MissionsModal() {
             </>
           ) : (
             <>
-              <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)' }}>
-                Hadiah yang belum diklaim otomatis masuk <b>Kotak Surat</b> (tidak hangus). Batas hadiah uang bulan ini: {formatRp(monthlyMissionMoneyEarned)} / Rp200.000.
+              <div style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--muted)' }}>
+                Hadiah lupa diklaim otomatis masuk <b>Kotak Surat</b>. Batas hadiah uang bulan ini: {formatRp(monthlyMissionMoneyEarned)} / Rp200.000.
               </div>
               {list.map((m) => {
                 const ready = m.progress >= m.target && !m.claimed;
+                const direct = getMissionDirectAction(m);
                 const badgeText =
                   m.roleOnly === 'suami' ? 'KHUSUS SUAMI' : m.roleOnly === 'istri' ? 'KHUSUS ISTRI' : 'BERDUA';
                 const badgeBg =
@@ -120,10 +238,10 @@ export function MissionsModal() {
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
                       <div style={{ minWidth: 0 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                          <strong style={{ fontFamily: 'var(--v2-display)', fontSize: 14.5 }}>{m.title}</strong>
+                          <strong style={{ fontFamily: 'var(--v2-display)', fontSize: 14 }}>{m.title}</strong>
                           <span
                             style={{
-                              fontSize: 9.5,
+                              fontSize: 9,
                               fontWeight: 800,
                               padding: '1px 6px',
                               borderRadius: 99,
@@ -134,16 +252,16 @@ export function MissionsModal() {
                             {badgeText}
                           </span>
                         </div>
-                        <div style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 700 }}>{m.desc}</div>
+                        <div style={{ fontSize: 11.5, color: 'var(--muted)', fontWeight: 700 }}>{m.desc}</div>
                         <small style={{ fontWeight: 800, color: 'var(--terracotta)' }}>
-                          Progres: {m.progress}/{m.target} · Hadiah:{' '}
+                          Progres: {m.progress}/{m.target} ·{' '}
                           {m.rewardCoins ? `${m.rewardCoins} Koin Cinta ` : ''}
                           {m.rewardMoney ? `${formatRp(m.rewardMoney)} ` : ''}
-                          {m.rewardRecipeId ? '+ 1 Resep Sunda' : ''}
+                          {m.rewardRecipeId ? '+ 1 Resep' : ''}
                         </small>
                       </div>
                       {m.claimed ? (
-                        <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--sage)', flexShrink: 0 }}>Diklaim ✓</span>
+                        <span style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--sage)', flexShrink: 0 }}>Diklaim ✓</span>
                       ) : ready ? (
                         <div style={{ display: 'grid', gap: 4, flexShrink: 0 }}>
                           <button className="btn primary sm" onClick={() => claimMission(m.id, false)}>
@@ -151,20 +269,21 @@ export function MissionsModal() {
                           </button>
                           {m.rewardCoins && (
                             <button className="btn gold sm" onClick={() => claimMission(m.id, true)}>
-                              Klaim Berdua (+50%)
+                              Berdua +50%
                             </button>
                           )}
                         </div>
-                      ) : m.actionLabel ? (
+                      ) : direct ? (
                         <button
-                          className="btn sage sm"
+                          className={`btn sm ${direct.action.type === 'do_mission' ? 'sage' : ''}`}
                           style={{ flexShrink: 0 }}
-                          onClick={() => doRoleMissionAction(m.id)}
+                          onClick={() => runAction(direct.action)}
                         >
-                          <CheckCircle2 size={13} /> {m.actionLabel}
+                          {direct.action.type === 'do_mission' ? <CheckCircle2 size={13} /> : <ArrowRight size={13} />}
+                          {direct.label}
                         </button>
                       ) : (
-                        <span style={{ fontSize: 12, fontWeight: 800, color: 'var(--muted)', flexShrink: 0 }}>Berjalan</span>
+                        <span style={{ fontSize: 11.5, fontWeight: 800, color: 'var(--muted)', flexShrink: 0 }}>Berjalan</span>
                       )}
                     </div>
                   </div>

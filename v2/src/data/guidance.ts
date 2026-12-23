@@ -1,0 +1,195 @@
+import type { ActiveModal, MissionItem, SaveState } from '../types/game';
+import { getCalendarInfo } from '../store/useGameStore';
+
+export type GuideActionType =
+  | { type: 'modal'; modal: ActiveModal }
+  | { type: 'advance_phase' }
+  | { type: 'sleep' }
+  | { type: 'skip_story' }
+  | { type: 'do_mission'; missionId: string };
+
+export interface NextStepGuide {
+  shortLabel: string; // Ultra-short 1-line label for compact mobile .v2-bar
+  title: string;      // Clear title inside MissionsModal "Fokus Sekarang" card
+  detail: string;     // Friendly Indonesian explanation of what & why
+  ctaLabel: string;   // Button text
+  tone: 'story' | 'mission' | 'urgent' | 'reward';
+  claimMissionId?: string;
+  action: GuideActionType;
+}
+
+const STORY_KEY_DAYS = [1, 2, 3, 4, 7, 8, 26, 27, 29, 31, 34, 35, 40, 42, 47, 83, 85, 86, 87, 90, 91, 92, 93, 95, 96, 98];
+
+export function getNextStoryUnlockDay(day: number): number | null {
+  return STORY_KEY_DAYS.find((d) => d > day) ?? null;
+}
+
+export function getNextStepGuide(s: SaveState): NextStepGuide {
+  const cal = getCalendarInfo(s.day);
+  const me = s[s.activeRole];
+  const claimable = s.missions.find(
+    (m) => !m.claimed && m.progress >= m.target && (!m.roleOnly || m.roleOnly === 'berdua' || m.roleOnly === s.activeRole)
+  );
+
+  // 1. Urgent: Monthly bill due
+  if (s.billsDueNow) {
+    return {
+      shortLabel: `Bayar Tagihan Bln ${cal.month}!`,
+      title: `Tagihan Bulan ${cal.month} Jatuh Tempo`,
+      detail: 'Buka menu Kas → Tab Tagihan untuk membayar listrik, air, iuran & arisan dari Uang Bersama.',
+      ctaLabel: 'Bayar Tagihan',
+      tone: 'urgent',
+      action: { type: 'modal', modal: 'budget' },
+    };
+  }
+
+  // 2. Ready to claim reward!
+  if (claimable) {
+    return {
+      shortLabel: `Klaim "${claimable.title}"`,
+      title: 'Ada Hadiah Misi Siap Diklaim!',
+      detail: `Misi "${claimable.title}" sudah selesai. Klaim sekarang agar Koin Cinta / hadiah uang langsung masuk.`,
+      ctaLabel: 'Klaim Sekarang',
+      tone: 'reward',
+      claimMissionId: claimable.id,
+      action: { type: 'modal', modal: 'missions' },
+    };
+  }
+
+  // 3. Birthday surprise promise
+  if (s.flags.JANJI_KEJUTAN_BESOK === s.day) {
+    return {
+      shortLabel: 'Siapkan Kejutan Ultah!',
+      title: 'Janji Kejutan Ulang Tahun Hari Ini',
+      detail: 'Kemarin kamu berjanji memberi kejutan hari ini. Buka Kas untuk menyiapkannya sebelum tidur.',
+      ctaLabel: 'Siapkan Kejutan',
+      tone: 'urgent',
+      action: { type: 'modal', modal: 'budget' },
+    };
+  }
+
+  // 4. Day 1 onboarding story scenes (1.1 -> 1.5)
+  if (s.day === 1 && !s.completedSceneIds.includes('1.5')) {
+    return {
+      shortLabel: 'Lanjut Adegan Hari 1',
+      title: 'Bab 1: Kunci Rumah Pertama',
+      detail: 'Ikuti adegan awal dulu (buka pintu, amplop, pilih kasur, foto nikah, & hitung anggaran) agar rumah mulai terasa hidup.',
+      ctaLabel: 'Lanjut Cerita',
+      tone: 'story',
+      action: { type: 'advance_phase' },
+    };
+  }
+
+  // 5. Interview ready in Bab 2
+  if (s.day >= 5 && me.career.pendingInterviewJobId) {
+    return {
+      shortLabel: 'Ikuti Interview Kerja!',
+      title: 'Panggilan Interview Sudah Masuk',
+      detail: 'Buka menu Karier untuk menjawab 4 pertanyaan interview HRD agar bisa diterima kerja.',
+      ctaLabel: 'Buka Karier',
+      tone: 'urgent',
+      action: { type: 'modal', modal: 'career' },
+    };
+  }
+
+  // 6. Bab 2: Need to send CV & apply job
+  if (s.day >= 3 && s.day <= 7 && !me.career.jobId && !me.career.pendingInterviewJobId) {
+    return {
+      shortLabel: 'Kirim CV Kerja (Bab 2)',
+      title: 'Bab 2: Cari Pekerjaan Pertama',
+      detail: 'Buka menu Karier → buat CV & kirim lamaran kerja (maksimal 3 tempat) supaya dapat gaji tiap Jumat minggu ke-4.',
+      ctaLabel: 'Buat & Kirim CV',
+      tone: 'story',
+      action: { type: 'modal', modal: 'career' },
+    };
+  }
+
+  // 7. Actionable daily role task not yet completed
+  const roleTask = s.missions.find(
+    (m) =>
+      m.scope === 'harian' &&
+      !m.claimed &&
+      m.progress < m.target &&
+      (!m.roleOnly || m.roleOnly === s.activeRole) &&
+      !!m.actionLabel
+  );
+  if (roleTask && roleTask.actionLabel) {
+    return {
+      shortLabel: `${roleTask.actionLabel} (0/1)`,
+      title: `Tugas ${s.activeRole === 'istri' ? 'Istri' : 'Suami'}: ${roleTask.title}`,
+      detail: roleTask.desc,
+      ctaLabel: roleTask.actionLabel,
+      tone: 'mission',
+      action: { type: 'do_mission', missionId: roleTask.id },
+    };
+  }
+
+  // 8. Need to advance day / sleep
+  const isSleepTime = s.phase === 'malam' || (s.day === 1 && s.completedSceneIds.includes('1.5'));
+  if (isSleepTime) {
+    const nextStory = getNextStoryUnlockDay(s.day);
+    return {
+      shortLabel: `Tidur → Hari ${s.day + 1}`,
+      title: 'Waktunya Istirahat & Lanjut Hari Baru',
+      detail:
+        nextStory === s.day + 1
+          ? `Tidur sekarang untuk membuka adegan cerita berikutnya di Hari ${nextStory}!`
+          : `Hari ini sudah beres. Tidur untuk lanjut ke Hari ${s.day + 1}${nextStory ? ` (cerita utama berikutnya: Hari ${nextStory})` : ''}.`,
+      ctaLabel: `Tidur → Hari ${s.day + 1}`,
+      tone: 'story',
+      action: { type: 'sleep' },
+    };
+  }
+
+  // 9. Active workday / weekend progression
+  if (!s.season1Completed && s.day < 98) {
+    const nextStory = getNextStoryUnlockDay(s.day);
+    return {
+      shortLabel: cal.isWeekend ? 'Aktivitas Akhir Pekan' : `Lanjut: ${s.phase === 'pagi' ? 'Berangkat' : s.phase === 'berangkat' ? 'Kerja' : s.phase === 'kerja' ? 'Pulang' : 'Obrolan'}`,
+      title: cal.isWeekend ? 'Akhir Pekan Bersama' : `Bab ${s.chapter}: Jalani Rutinitas Hari ${s.day}`,
+      detail: cal.isWeekend
+        ? 'Pilih kegiatan akhir pekan (pasar pagi, kerja bakti, taman, atau istirahat) untuk kurangi lelah & rindu.'
+        : `Tekan tombol waktu untuk lanjut aktivitas hari ini${nextStory ? `. Cerita utama berikutnya ada di Hari ${nextStory}.` : '.'}`,
+      ctaLabel: 'Lanjut Waktu →',
+      tone: 'story',
+      action: { type: 'advance_phase' },
+    };
+  }
+
+  return {
+    shortLabel: 'Bebas Main di Desa',
+    title: 'Musim 1 Selesai — Mode Bebas!',
+    detail: 'Kalian bebas mendekorasi rumah, masak 7 resep Sunda, atau tingkatkan hubungan warga sambil menunggu Musim 2.',
+    ctaLabel: 'Lihat Cerita',
+    tone: 'mission',
+    action: { type: 'modal', modal: 'missions' },
+  };
+}
+
+export function getMissionDirectAction(
+  m: MissionItem
+): { label: string; action: GuideActionType } | null {
+  if (m.claimed || m.progress >= m.target) return null;
+  if (m.actionLabel) {
+    return { label: m.actionLabel, action: { type: 'do_mission', missionId: m.id } };
+  }
+  if (m.id.startsWith('d_tepat_') || m.id.startsWith('w_kerja_')) {
+    return { label: 'Buka Karier', action: { type: 'modal', modal: 'career' } };
+  }
+  if (m.id.startsWith('d_masak_') || m.id.startsWith('w_masak_')) {
+    return { label: 'Buka Dapur', action: { type: 'modal', modal: 'cooking' } };
+  }
+  if (m.id.startsWith('d_chat_') || m.id.startsWith('d_warga_')) {
+    return { label: 'Buka WA', action: { type: 'modal', modal: 'phone' } };
+  }
+  if (m.id.startsWith('w_weekend_')) {
+    return { label: 'Lanjut Waktu', action: { type: 'advance_phase' } };
+  }
+  if (m.id.startsWith('m_tagihan_')) {
+    return { label: 'Buka Tagihan', action: { type: 'modal', modal: 'budget' } };
+  }
+  if (m.id.startsWith('m_harmonis_')) {
+    return { label: 'Lanjut Cerita', action: { type: 'skip_story' } };
+  }
+  return null;
+}

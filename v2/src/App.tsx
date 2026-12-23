@@ -35,10 +35,14 @@ import { FurnitureModal } from './components/FurnitureModal';
 import { BudgetModal } from './components/BudgetModal';
 import { NpcModal } from './components/NpcModal';
 import { FloatingJoystick } from './components/FloatingJoystick';
+import { getNextStepGuide, type GuideActionType } from './data/guidance';
 
 export default function App() {
   const [inV1Game, setInV1Game] = useState(false);
-  const [barExpanded, setBarExpanded] = useState(true);
+  const [v1UiBlocking, setV1UiBlocking] = useState(false);
+  const [barExpanded, setBarExpanded] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 561 : false
+  );
   const [v1PlayerNick, setV1PlayerNick] = useState('');
 
   const activeRole = useGameStore((s) => s.activeRole);
@@ -142,8 +146,34 @@ export default function App() {
       };
 
       const checkScreen = () => {
-        const isGame = b.H.getState().screen === 'game';
+        const h = b.H.getState() as {
+          screen: string;
+          panel: string | null;
+          menu?: unknown;
+          dialog?: unknown;
+          build?: { on?: boolean };
+          shift?: unknown;
+          cook?: unknown;
+          chapter?: unknown;
+          fishing?: unknown;
+          travel?: boolean;
+          view?: string;
+        };
+        const isGame = h.screen === 'game';
+        const blocking = !!(
+          h.panel ||
+          h.build?.on ||
+          h.dialog ||
+          h.shift ||
+          h.cook ||
+          h.chapter ||
+          h.fishing ||
+          h.travel ||
+          h.menu ||
+          h.view === 'photo'
+        );
         setInV1Game(isGame);
+        setV1UiBlocking(blocking);
         if (isGame) {
           syncPlayerFromV1();
           const st = useGameStore.getState();
@@ -241,6 +271,20 @@ export default function App() {
     ? 'Obrolan Pulang →'
     : 'Masuk Malam →';
 
+  const fullState = useGameStore.getState();
+  const doRoleMissionAction = fullState.doRoleMissionAction;
+  const guide = getNextStepGuide(fullState);
+  const runGuideAction = (action: GuideActionType) => {
+    if (action.type === 'modal') setModal(action.modal);
+    else if (action.type === 'do_mission') doRoleMissionAction(action.missionId);
+    else if (action.type === 'advance_phase') advancePhase();
+    else if (action.type === 'sleep') sleepNextDay();
+    else if (action.type === 'skip_story') skipToNextStoryDay();
+  };
+
+  // Show the compact reminder strip whenever there's a specific mission/claim/bill/career step
+  const showNextStrip = guide.action.type === 'modal' || guide.action.type === 'do_mission';
+
   return (
     <div className="v2-layer">
       {/* Toast Notification */}
@@ -250,26 +294,27 @@ export default function App() {
         </div>
       )}
 
-      {/* Unified Top-Left Profile + 4 Emotions + v2 Story Panel (replaces old v1 top-left profile!) */}
-      <div className="v2-bar">
-        <div className="v2-bar-top">
-          <button
-            className="v2-chip"
-            onClick={() => openV1Panel('profile')}
-            title="Buka Profil, Ganti Baju & Pengaturan"
-          >
-            <span>{activeRole === 'istri' ? '👩' : '👨'}</span> <b>{displayName}</b>
-          </button>
+      {/* Compact Top-Left Profile + 4 Emotions + v2 Panel — AUTO-HIDDEN when HP, Mode Tata, or any v1 panel/dialog is open! */}
+      {!v1UiBlocking && !activeModal && (
+        <div className="v2-bar">
+          <div className="v2-bar-top">
+            <button
+              className="v2-chip"
+              onClick={() => openV1Panel('profile')}
+              title="Buka Profil, Ganti Baju & Pengaturan"
+            >
+              <span>{activeRole === 'istri' ? '👩' : '👨'}</span>
+              <b style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{displayName}</b>
+            </button>
 
-          <button
-            className="v2-chip-day"
-            onClick={() => openV1Panel('time')}
-            title="Atur / Lewati Waktu"
-          >
-            Bab {chapter} · H{day} ({cal.dayName.slice(0, 3)}) · 💛{loveCoins}
-          </button>
+            <button
+              className="v2-chip-day"
+              onClick={() => openV1Panel('time')}
+              title="Atur / Lewati Waktu"
+            >
+              B{chapter}·H{day}·💛{loveCoins}
+            </button>
 
-          <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
             <button
               className="v2-icon-btn"
               onClick={() => setBarExpanded((e) => !e)}
@@ -279,70 +324,81 @@ export default function App() {
               {barExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
             </button>
           </div>
-        </div>
 
-        {/* 4 Emotions Live Strip — Always Visible */}
-        <div className="v2-emo-row">
-          <span>Lelah <b>{activeChar.emotions.lelah}</b></span>
-          <span style={{ color: activeChar.emotions.kesal >= 40 ? '#C63636' : undefined }}>
-            Kesal <b>{activeChar.emotions.kesal}</b>
-          </span>
-          <span>Rindu <b>{activeChar.emotions.rindu}</b></span>
-          <span style={{ color: '#3F7A38' }}>Percaya <b>{activeChar.emotions.percaya}</b></span>
-        </div>
-
-        {/* Primary Story / Phase CTA Row */}
-        <div className="v2-cta-row">
-          <button
-            className={`btn sm ${isSleepTime ? 'sage' : 'primary'}`}
-            style={{ flex: 1 }}
-            onClick={() => (isSleepTime ? sleepNextDay() : advancePhase())}
-          >
-            {isSleepTime ? <Moon size={13} /> : <Sun size={13} />}
-            {phaseActionLabel}
-          </button>
-          {day >= 8 && day < 98 && (
-            <button
-              className="btn sm"
-              onClick={skipToNextStoryDay}
-              title="Lompat cepat ke hari adegan cerita berikutnya"
-            >
-              <FastForward size={12} /> Cerita
-            </button>
-          )}
-          {hasJengkolBreath && (
-            <button className="btn sm rose" onClick={brushTeeth}>
-              🪥 Sikat Gigi!
-            </button>
-          )}
-        </div>
-
-        {barExpanded && (
-          <div className="v2-quick-row">
-            <button className="v2-qbtn" onClick={() => setModal('missions')}>
-              <BookOpen size={12} /> Misi{claimableCount > 0 ? ` (${claimableCount})` : ''}
-            </button>
-            <button className="v2-qbtn" onClick={() => setModal('cooking')}>
-              <UtensilsCrossed size={12} /> Masak
-            </button>
-            <button className="v2-qbtn" onClick={() => setModal('career')}>
-              <Briefcase size={12} /> Karier
-            </button>
-            <button className="v2-qbtn v2-furn-btn" onClick={() => setModal('furniture')}>
-              <Home size={12} /> Furnitur
-            </button>
-            <button className="v2-qbtn" onClick={() => setModal('budget')}>
-              <Wallet size={12} /> Kas{billsDueNow ? ' !' : ''}
-            </button>
-            <button className="v2-qbtn" onClick={() => setModal('phone')}>
-              <Smartphone size={12} /> WA
-            </button>
+          {/* Ultra-compact single-line 4 Emotions strip */}
+          <div className="v2-emo-row" title="Lelah / Kesal / Rindu / Percaya">
+            <span>L:<b>{activeChar.emotions.lelah}</b></span>
+            <span style={{ color: activeChar.emotions.kesal >= 40 ? '#C63636' : undefined }}>
+              K:<b>{activeChar.emotions.kesal}</b>
+            </span>
+            <span>R:<b>{activeChar.emotions.rindu}</b></span>
+            <span style={{ color: '#3F7A38' }}>P:<b>{activeChar.emotions.percaya}</b></span>
           </div>
-        )}
-      </div>
+
+          {/* 1-Line Clickable Next-Step Reminder (never leaves player lost!) */}
+          {showNextStrip && (
+            <button
+              className={`v2-next-strip ${guide.tone === 'urgent' ? 'urgent' : guide.tone === 'story' ? 'story' : ''}`}
+              onClick={() => runGuideAction(guide.action)}
+              title={guide.detail}
+            >
+              <span>🎯 {guide.shortLabel}</span>
+            </button>
+          )}
+
+          {/* Primary Story / Phase CTA Row */}
+          <div className="v2-cta-row">
+            <button
+              className={`btn sm ${isSleepTime ? 'sage' : 'primary'}`}
+              style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}
+              onClick={() => (isSleepTime ? sleepNextDay() : advancePhase())}
+            >
+              {isSleepTime ? <Moon size={12} /> : <Sun size={12} />}
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{phaseActionLabel}</span>
+            </button>
+            {day >= 8 && day < 98 && (
+              <button
+                className="btn sm"
+                onClick={skipToNextStoryDay}
+                title="Lompat cepat ke hari adegan cerita berikutnya"
+              >
+                <FastForward size={11} />
+              </button>
+            )}
+            {hasJengkolBreath && (
+              <button className="btn sm rose" onClick={brushTeeth} title="Sikat Gigi!">
+                🪥
+              </button>
+            )}
+          </div>
+
+          {barExpanded && (
+            <div className="v2-quick-row">
+              <button className="v2-qbtn" onClick={() => setModal('missions')}>
+                <BookOpen size={12} /> Misi{claimableCount > 0 ? `(${claimableCount})` : ''}
+              </button>
+              <button className="v2-qbtn" onClick={() => setModal('cooking')}>
+                <UtensilsCrossed size={12} /> Masak
+              </button>
+              <button className="v2-qbtn" onClick={() => setModal('career')}>
+                <Briefcase size={12} /> Karier
+              </button>
+              <button className="v2-qbtn v2-furn-btn" onClick={() => setModal('furniture')}>
+                <Home size={12} /> Furnitur
+              </button>
+              <button className="v2-qbtn" onClick={() => setModal('budget')}>
+                <Wallet size={12} /> Kas{billsDueNow ? '!' : ''}
+              </button>
+              <button className="v2-qbtn" onClick={() => setModal('phone')}>
+                <Smartphone size={12} /> WA
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Floating Virtual Analog Joystick — hidden until user touches/drags the 3D canvas */}
-      <FloatingJoystick enabled={inV1Game && !activeModal && !activeScene} />
+      <FloatingJoystick enabled={inV1Game && !v1UiBlocking && !activeModal && !activeScene} />
 
       {/* All v2 Modals (Synced to v1 3D World & Coins!) */}
       <SunnyPhone />

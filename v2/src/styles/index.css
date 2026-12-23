@@ -20,9 +20,7 @@
   --radius-xl: 22px;
   --spring: cubic-bezier(0.22, 1, 0.36, 1);
 
-  position: fixed;
-  inset: 0;
-  z-index: 40;
+  position: static;
   pointer-events: none;
   font-family: var(--v2-body);
   color: #2C221E;
@@ -33,10 +31,7 @@
 }
 
 .v2-layer {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
+  display: contents;
 }
 
 .v2-layer > * {
@@ -51,73 +46,180 @@
   display: none !important;
 }
 
-/* Keep v1 top-right controls (Rp wallet, Undang, notifications) pinned right even when top-left v1 pills are hidden */
+/* Keep v1 top-right controls (Rp wallet, Partner, notifications) pinned right with clean room */
 #root .hud .tr-col {
   margin-left: auto !important;
+  z-index: 8;
+}
+
+/* Move v1 floating game toasts ABOVE the bottom dock (open center canvas) so they NEVER collide with top panels! */
+#root .hud .toasts {
+  top: auto !important;
+  bottom: calc(92px + env(safe-area-inset-bottom, 0px)) !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  max-width: min(86vw, 320px) !important;
+  z-index: 25 !important;
+}
+
+#root .hud .toasts .toast {
+  font-size: 11.5px !important;
+  padding: 5px 11px 5px 8px !important;
+}
+
+/* On narrow phones, keep top-right partner & coin pills compact so notif pills fit cleanly without cutting off */
+@media (max-width: 560px) {
+  #root .hud .tr-col {
+    max-width: 146px !important;
+    gap: 3px !important;
+  }
+  #root .hud .tr-col .pill.partner {
+    min-height: 34px !important;
+    padding: 2px 7px 2px 3px !important;
+    gap: 4px !important;
+  }
+  #root .hud .tr-col .pill.partner .ava {
+    width: 26px !important;
+    height: 26px !important;
+  }
+  #root .hud .tr-col .pill.partner strong {
+    font-size: 11px !important;
+  }
+  #root .hud .tr-col .pill.partner small {
+    font-size: 9px !important;
+  }
+  #root .hud .tr-col .pill.coins {
+    min-height: 26px !important;
+    padding: 2px 7px 2px 5px !important;
+    font-size: 11px !important;
+  }
+  #root .hud .tr-col > :not(.tr-row) {
+    max-width: 146px !important;
+    margin-top: 2px !important;
+  }
+  #root .hud .tr-col > :not(.tr-row) button {
+    max-width: 146px !important;
+    font-size: 10px !important;
+    padding: 3px 8px !important;
+  }
+}
+
+/* Ensure Mode Tata (build.on) top bar & buttons stay cleanly above HUD, and v1 panels (HP SunnyPhone) stay cleanly above everything */
+#root .hud .pill.tl,
+#root .hud .tr,
+#root .hud .buildbar {
+  z-index: 15 !important;
+}
+
+#root .hud .panel-wrap {
+  z-index: 35 !important;
 }
 
 @media (max-width: 560px) {
-  #root .hud .tr-col {
-    max-width: 128px !important;
-  }
-  #root .hud .tr-col > :not(.tr-row),
-  #root .hud .tr-col > :not(.tr-row) > * {
-    max-width: 118px !important;
-    min-width: 0 !important;
-    font-size: 10px !important;
+  #root .hud .pill.tl {
+    left: 8px !important;
+    top: calc(8px + env(safe-area-inset-top, 0px)) !important;
+    min-height: 36px !important;
+    padding: 3px 10px 3px 7px !important;
+    font-size: 12px !important;
+    gap: 5px !important;
     white-space: nowrap !important;
-    overflow: hidden !important;
-    text-overflow: ellipsis !important;
   }
-  #root .hud .tr-col > :not(.tr-row) {
-    padding: 3px 7px !important;
+  #root .hud .tr {
+    right: 8px !important;
+    top: calc(8px + env(safe-area-inset-top, 0px)) !important;
+    gap: 5px !important;
+  }
+  #root .hud .tr .round {
+    width: 36px !important;
+    height: 36px !important;
+    min-width: 36px !important;
+    min-height: 36px !important;
+  }
+  #root .hud .tr .btn {
+    min-height: 36px !important;
+    padding: 0 11px !important;
+    font-size: 12px !important;
+  }
+  #root .hud .buildbar {
+    width: calc(100vw - 16px) !important;
+    bottom: calc(8px + env(safe-area-inset-bottom, 0px)) !important;
+  }
+  #root .hud .buildbar .tray:has(> b) {
+    flex-wrap: wrap !important;
+    justify-content: center !important;
+    gap: 6px !important;
+    padding: 7px 8px !important;
+    border-radius: 18px !important;
+    overflow-x: visible !important;
+  }
+  #root .hud .buildbar .tray > b {
+    width: 100%;
+    text-align: center;
+    font-size: 13.5px !important;
+  }
+  #root .hud .buildbar .tray .round {
+    width: 40px !important;
+    height: 40px !important;
+    min-width: 40px !important;
+    min-height: 40px !important;
+  }
+  #root .hud .buildbar .tray .btn {
+    min-height: 40px !important;
+    padding: 0 14px !important;
+    font-size: 13px !important;
   }
 }
 
-/* Unified Top-Left Profile + Emosi + v2 Panel */
+/* Compact Unified Top-Left Profile + Emosi + v2 Panel (strictly BELOW v1 panels & HP SunnyPhone!) */
 .v2-bar {
   position: fixed;
   top: calc(8px + env(safe-area-inset-top, 0px));
   left: 8px;
-  width: min(296px, calc(100vw - 148px));
-  background: rgba(255, 251, 242, 0.96);
-  border: 2.2px solid var(--wood-dark);
-  border-radius: 18px;
-  padding: 7px 8px;
-  box-shadow: 0 6px 20px rgba(32, 20, 12, 0.24);
+  z-index: 8;
+  width: min(232px, calc(100vw - 166px));
+  background: rgba(255, 251, 242, 0.94);
+  border: 2px solid var(--wood-dark);
+  border-radius: 14px;
+  padding: 5px 6px;
+  box-shadow: 0 4px 14px rgba(32, 20, 12, 0.2);
   display: grid;
-  gap: 5px;
+  gap: 4px;
 }
 
 .v2-bar-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 5px;
+  gap: 4px;
+  min-width: 0;
 }
 
 .v2-chip {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   background: #FFE8CA;
   border: 1.5px solid #C88B53;
   border-radius: 99px;
-  padding: 2px 8px;
+  padding: 1px 6px;
   font-family: var(--v2-display);
-  font-size: 11.5px;
+  font-size: 10.5px;
   color: var(--wood-dark);
   cursor: pointer;
   white-space: nowrap;
+  max-width: 82px;
+  overflow: hidden;
+  text-overflow: ellipsis;
   flex-shrink: 0;
 }
 
 .v2-chip-day {
   background: transparent;
   border: 0;
-  padding: 0 2px;
+  padding: 0 1px;
   font-family: var(--v2-display);
-  font-size: 10.5px;
+  font-size: 9.5px;
   font-weight: 600;
   color: #6B462D;
   white-space: nowrap;
@@ -128,49 +230,95 @@
 }
 
 .v2-icon-btn {
-  width: 26px;
-  height: 26px;
-  border-radius: 8px;
-  border: 1.5px solid #C8B090;
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  border: 1.4px solid #C8B090;
   background: #FFF7E8;
   color: var(--wood-dark);
   display: grid;
   place-items: center;
   cursor: pointer;
   flex: none;
+  padding: 0;
 }
 
 .v2-emo-row {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2px;
   background: #FFF3DF;
-  border: 1.4px solid #E5CFAF;
-  border-radius: 10px;
-  padding: 3px 4px;
-  font-size: 10px;
-  font-weight: 700;
-  text-align: center;
+  border: 1.2px solid #E5CFAF;
+  border-radius: 8px;
+  padding: 2px 5px;
+  font-size: 9.5px;
+  font-weight: 800;
   color: var(--muted);
+  white-space: nowrap;
 }
 
 .v2-emo-row b {
   color: var(--wood-dark);
-  display: block;
-  font-size: 11.5px;
+  font-size: 10px;
+}
+
+.v2-next-strip {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 3px 6px;
+  border-radius: 8px;
+  border: 1.4px solid #D5A22E;
+  background: #FFF6D6;
+  color: #4A3010;
+  font-family: var(--v2-display);
+  font-size: 9.5px;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  min-width: 0;
+}
+
+.v2-next-strip.urgent {
+  border-color: #D96B38;
+  background: #FFEBE0;
+  color: #7D2A0D;
+}
+
+.v2-next-strip.story {
+  border-color: #6C9A5E;
+  background: #EAF5E6;
+  color: #2A4F22;
+}
+
+.v2-next-strip > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  flex: 1;
 }
 
 .v2-cta-row {
   display: flex;
-  gap: 4px;
+  gap: 3px;
   align-items: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+}
+
+#v2-root .v2-cta-row .btn.sm {
+  padding: 4px 7px;
+  font-size: 10.5px;
+  border-radius: 9px;
+  box-shadow: 0 2px 0 #3D271935;
+  white-space: nowrap;
 }
 
 .v2-quick-row {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 4px;
+  gap: 3px;
 }
 
 .v2-qbtn {
@@ -178,14 +326,14 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  padding: 5px 2px;
-  border-radius: 9px;
-  border: 1.5px solid #C8B090;
+  gap: 1px;
+  padding: 4px 2px;
+  border-radius: 8px;
+  border: 1.3px solid #C8B090;
   background: #FFFFFF;
   color: var(--wood-dark);
   font-family: var(--v2-display);
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
@@ -197,18 +345,36 @@
   background: #FFE8CA;
 }
 
-@media (min-width: 520px) {
+@media (min-width: 561px) {
+  .v2-bar {
+    width: 268px;
+    padding: 6px 8px;
+    gap: 5px;
+  }
+  .v2-chip {
+    font-size: 11.5px;
+    padding: 2px 8px;
+    max-width: 110px;
+  }
   .v2-chip-day {
-    font-size: 11px;
+    font-size: 10.5px;
+  }
+  .v2-emo-row {
+    font-size: 10px;
+    padding: 3px 6px;
+  }
+  .v2-emo-row b {
+    font-size: 10.5px;
+  }
+  #v2-root .v2-cta-row .btn.sm {
+    padding: 5px 10px;
+    font-size: 11.5px;
   }
   .v2-qbtn {
     flex-direction: row;
     gap: 4px;
     padding: 5px 4px;
-    font-size: 11px;
-  }
-  .v2-emo-row b {
-    display: inline;
+    font-size: 10.5px;
   }
 }
 
@@ -225,7 +391,7 @@
   display: grid;
   place-items: center;
   pointer-events: none;
-  z-index: 35;
+  z-index: 9;
 }
 
 .v2-joy-knob {
