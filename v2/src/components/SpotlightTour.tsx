@@ -22,11 +22,11 @@ const STEPS: TourStepDef[] = [
   },
   {
     selector: '.pill.coins',
-    title: '2/5 · Dompet, Tabungan & Bayar Pajak Bulanan',
-    desc: 'Saldo rumah tangga ada di sini! Ketuk untuk menabung bersama & membayar Tagihan/Pajak bulanan (Listrik, WiFi, PDAM, PBB) mulai Hari 29.',
+    title: '2/5 · Uang Bersama, Dompet Pribadi & Tagihan',
+    desc: 'Kalian mulai dengan Rp1.000.000 Uang Bersama (dompet Suami & Istri terpisah). Gunakan tombol Kas untuk transfer & bayar tagihan bulanan!',
     v1Panel: 'wallet',
     v1PanelData: 'tagihan',
-    actionLabel: 'Lihat Tab Tagihan',
+    actionLabel: 'Lihat Dompet',
   },
   {
     selector: 'button[aria-label="HP SunnyPhone"]',

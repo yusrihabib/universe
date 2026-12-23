@@ -29,16 +29,39 @@ const FURNITURE_TO_V1_PLACEMENT: Record<string, { id: string; type: string; x: n
   kursi_goyang: { id: 'v2_kursi_goyang', type: 'kursi_goyang', x: 6.25, z: 2.5, rot: 3 },
 };
 
-export function syncV2MoneyToV1(newCoins: number) {
+export function syncV2MoneyToV1(jointMoney: number, personalMoney = 0) {
   const b = getV1Bridge();
   if (!b || b.H.getState().screen !== 'game') return;
-  b.Y({ t: 'v2Patch', setCoins: newCoins });
+  b.Y({ t: 'v2Patch', setFamilyCoins: jointMoney, setCoins: personalMoney });
 }
 
-export function syncEmptyDay1HouseToV1() {
+export function clearV1PurchaseHistoryForWorld(worldCode: string) {
+  if (!worldCode) return;
+  try {
+    localStorage.setItem(`olu:ewallet:${worldCode}`, JSON.stringify({ dana: 0, gopay: 0, logs: [] }));
+    localStorage.setItem(`olu:shoppy:${worldCode}`, JSON.stringify([]));
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(`olu:bills:${worldCode}:`)) keysToRemove.push(k);
+    }
+    for (const k of keysToRemove) localStorage.removeItem(k);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function syncEmptyDay1HouseToV1(worldCode = '') {
   const b = getV1Bridge();
   if (!b || b.H.getState().screen !== 'game') return;
-  b.Y({ t: 'v2Patch', clearToEmptyHouse: true });
+  clearV1PurchaseHistoryForWorld(worldCode || b.V.getState().code);
+  b.Y({
+    t: 'v2Patch',
+    clearToEmptyHouse: true,
+    clearHistory: true,
+    setFamilyCoins: 1000000,
+    setCoins: 0,
+  });
 }
 
 export function syncV2KitchenToV1() {

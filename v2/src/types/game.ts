@@ -54,6 +54,7 @@ export interface CharacterState {
   role: Role;
   name: string;
   look: CharacterLook;
+  personalMoney: number; // Dompet pribadi terpisah dari Uang Bersama
   emotions: Emotions;
   career: CareerState;
   jengkolBreathUntilDay: number;
@@ -235,6 +236,7 @@ export type ActiveModal =
 
 export interface SaveState {
   version: number;
+  worldCode?: string;
   started: boolean;
   playMode: 'solo' | 'berdua_lokal';
   activeRole: Role; // Which player is currently controlling (switchable in berdua_lokal)

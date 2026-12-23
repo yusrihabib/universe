@@ -2,6 +2,8 @@
 #v2-root {
   --v2-display: 'Fredoka', system-ui, sans-serif;
   --v2-body: 'Nunito', system-ui, sans-serif;
+  --font-display: var(--v2-display);
+  --font-body: var(--v2-body);
   --paper: #FFFBF2;
   --wood-dark: #3D2719;
   --muted: #6E594A;
@@ -41,10 +43,11 @@
   pointer-events: auto;
 }
 
-/* Hide old v1 top-left profile, clock, and mini-quest so unified top-left v2 panel replaces them cleanly! */
+/* Hide old v1 top-left profile, clock, mini-quest, and right-side GPS/center target icon */
 #root .hud .pill.me,
 #root .hud .pill.clock,
-#root .hud .quest {
+#root .hud .quest,
+#root .hud .br button[aria-label="Kembali ke karakter"] {
   display: none !important;
 }
 
@@ -166,7 +169,7 @@
 
 .v2-quick-row {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 4px;
 }
 
@@ -176,13 +179,13 @@
   align-items: center;
   justify-content: center;
   gap: 2px;
-  padding: 4px 2px;
+  padding: 5px 2px;
   border-radius: 9px;
   border: 1.5px solid #C8B090;
   background: #FFFFFF;
   color: var(--wood-dark);
   font-family: var(--v2-display);
-  font-size: 9.5px;
+  font-size: 10px;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
@@ -200,13 +203,39 @@
   }
   .v2-qbtn {
     flex-direction: row;
-    gap: 3px;
-    padding: 4px 3px;
-    font-size: 10.5px;
+    gap: 4px;
+    padding: 5px 4px;
+    font-size: 11px;
   }
   .v2-emo-row b {
     display: inline;
   }
+}
+
+/* Floating Virtual Analog Joystick — ONLY rendered while touching/dragging */
+.v2-joy-base {
+  position: fixed;
+  width: 104px;
+  height: 104px;
+  border-radius: 50%;
+  background: rgba(255, 251, 242, 0.34);
+  border: 2.5px solid rgba(61, 39, 25, 0.45);
+  box-shadow: 0 4px 16px rgba(32, 20, 12, 0.18), inset 0 0 0 2px rgba(255, 255, 255, 0.35);
+  backdrop-filter: blur(2px);
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  z-index: 35;
+}
+
+.v2-joy-knob {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgba(217, 107, 56, 0.88);
+  border: 2.5px solid #FFFBF2;
+  box-shadow: 0 3px 10px rgba(32, 20, 12, 0.32);
+  pointer-events: none;
 }
 
 /* Scoped Shared Buttons & Modals inside #v2-root */

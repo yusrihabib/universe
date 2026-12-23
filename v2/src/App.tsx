@@ -4,15 +4,12 @@ import {
   Briefcase,
   ChevronDown,
   ChevronUp,
-  Compass,
   FastForward,
   Home,
   Moon,
   Smartphone,
   Sparkles,
   Sun,
-  User,
-  Users,
   UtensilsCrossed,
   Wallet,
   X,
@@ -37,6 +34,7 @@ import { MissionsModal } from './components/MissionsModal';
 import { FurnitureModal } from './components/FurnitureModal';
 import { BudgetModal } from './components/BudgetModal';
 import { NpcModal } from './components/NpcModal';
+import { FloatingJoystick } from './components/FloatingJoystick';
 
 export default function App() {
   const [inV1Game, setInV1Game] = useState(false);
@@ -57,13 +55,13 @@ export default function App() {
   const house = useGameStore((s) => s.house);
   const completedSceneIds = useGameStore((s) => s.completedSceneIds);
   const activeModal = useGameStore((s) => s.activeModal);
+  const activeScene = useGameStore((s) => s.activeScene);
   const toast = useGameStore((s) => s.toast);
 
   const advancePhase = useGameStore((s) => s.advancePhase);
   const sleepNextDay = useGameStore((s) => s.sleepNextDay);
   const skipToNextStoryDay = useGameStore((s) => s.skipToNextStoryDay);
   const setModal = useGameStore((s) => s.setModal);
-  const startSpotlight = useGameStore((s) => s.startSpotlight);
   const brushTeeth = useGameStore((s) => s.brushTeeth);
   const clearToast = useGameStore((s) => s.clearToast);
   const resetSave = useGameStore((s) => s.resetSave);
@@ -83,6 +81,7 @@ export default function App() {
           look?: { role?: 'suami' | 'istri'; hijab?: boolean; outfit?: string };
         } | null;
         const partner = b.lj.getState().partner;
+        const worldCode = b.V.getState().code;
         if (!me) return;
 
         const realNick = (me.nick || me.name || '').trim();
@@ -108,10 +107,19 @@ export default function App() {
         }
 
         const st = useGameStore.getState();
+
+        // Brand-new v1 world code -> wipe ALL history, empty house, Rp1.000.000 Uang Bersama, Rp0 Suami/Istri!
+        if (worldCode && st.worldCode !== worldCode) {
+          useGameStore.getState().initFreshWorld(worldCode, detectedRole, realNick, partner?.nick);
+          syncEmptyDay1HouseToV1(worldCode);
+          return;
+        }
+
         const updates: Partial<typeof st> = {
           started: true,
           playMode: 'solo',
           activeRole: detectedRole,
+          worldCode: worldCode || st.worldCode,
         };
 
         if (detectedRole === 'istri') {
@@ -127,7 +135,7 @@ export default function App() {
           const merged = { ...st, ...updates };
           const s11 = buildStoryScene('1.1', merged);
           if (s11) updates.activeScene = s11;
-          syncEmptyDay1HouseToV1();
+          syncEmptyDay1HouseToV1(worldCode);
         }
         useGameStore.setState(updates);
         useGameStore.getState().syncRoleMissions(detectedRole);
@@ -138,7 +146,9 @@ export default function App() {
         setInV1Game(isGame);
         if (isGame) {
           syncPlayerFromV1();
-          syncV2MoneyToV1(useGameStore.getState().money);
+          const st = useGameStore.getState();
+          const pBal = st.activeRole === 'suami' ? st.suami.personalMoney ?? 0 : st.istri.personalMoney ?? 0;
+          syncV2MoneyToV1(st.money, pBal);
         }
       };
 
@@ -166,11 +176,12 @@ export default function App() {
     };
   }, []);
 
-  // Live sync v2 money -> v1 real coin HUD!
+  // Live sync v2 Uang Bersama & Dompet Pribadi -> v1 real coin HUD!
+  const activePersonalMoney = activeRole === 'suami' ? suami.personalMoney ?? 0 : istri.personalMoney ?? 0;
   useEffect(() => {
     if (!inV1Game) return;
-    syncV2MoneyToV1(money);
-  }, [inV1Game, money]);
+    syncV2MoneyToV1(money, activePersonalMoney);
+  }, [inV1Game, money, activePersonalMoney]);
 
   // Live sync v2 kitchen stove -> v1 real 3D kitchen!
   useEffect(() => {
@@ -261,14 +272,6 @@ export default function App() {
           <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
             <button
               className="v2-icon-btn"
-              onClick={startSpotlight}
-              title="Panduan Interaktif (Spotlight Tour)"
-              aria-label="Panduan Interaktif"
-            >
-              <Compass size={13} />
-            </button>
-            <button
-              className="v2-icon-btn"
               onClick={() => setBarExpanded((e) => !e)}
               title={barExpanded ? 'Ciutkan Menu' : 'Buka Menu'}
               aria-label="Toggle Menu v2"
@@ -320,7 +323,7 @@ export default function App() {
               <BookOpen size={12} /> Misi{claimableCount > 0 ? ` (${claimableCount})` : ''}
             </button>
             <button className="v2-qbtn" onClick={() => setModal('cooking')}>
-              <UtensilsCrossed size={12} /> Masak 7
+              <UtensilsCrossed size={12} /> Masak
             </button>
             <button className="v2-qbtn" onClick={() => setModal('career')}>
               <Briefcase size={12} /> Karier
@@ -332,17 +335,14 @@ export default function App() {
               <Wallet size={12} /> Kas{billsDueNow ? ' !' : ''}
             </button>
             <button className="v2-qbtn" onClick={() => setModal('phone')}>
-              <Smartphone size={12} /> WA v2
-            </button>
-            <button className="v2-qbtn" onClick={() => setModal('npcs')}>
-              <Users size={12} /> 9 NPC
-            </button>
-            <button className="v2-qbtn" onClick={() => openV1Panel('profile')}>
-              <User size={12} /> Profil
+              <Smartphone size={12} /> WA
             </button>
           </div>
         )}
       </div>
+
+      {/* Floating Virtual Analog Joystick — hidden until user touches/drags the 3D canvas */}
+      <FloatingJoystick enabled={inV1Game && !activeModal && !activeScene} />
 
       {/* All v2 Modals (Synced to v1 3D World & Coins!) */}
       <SunnyPhone />

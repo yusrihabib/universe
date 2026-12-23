@@ -94,6 +94,7 @@ function makeInitialCharacter(role: Role, name: string, look: CharacterLook): Ch
     role,
     name,
     look,
+    personalMoney: 0,
     emotions: { lelah: 20, kesal: 0, rindu: 10, percaya: 60 },
     career: makeInitialCareer(),
     jengkolBreathUntilDay: 0,
@@ -143,7 +144,7 @@ function makeFreshState(
     spotlightDone: false,
     spotlightStep: -1,
 
-    money: 800000,
+    money: 1000000, // Uang Bersama awal Rp1.000.000
     loveCoins: 0,
     monthlyCardCostSpent: 0,
     monthlyMissionMoneyEarned: 0,
@@ -236,15 +237,7 @@ function makeFreshState(
       ...createMonthlyMissions(1, activeRole),
     ],
     mailbox: [],
-    ledger: [
-      {
-        id: 'init_bal',
-        day: 1,
-        label: 'Sisa uang resepsi awal',
-        amount: 800000,
-        category: 'hadiah',
-      },
-    ],
+    ledger: [],
     paySlips: [],
     pendingFurniture: null,
 
@@ -266,7 +259,15 @@ function loadSaved(): SaveState {
     if (!raw) return makeFreshState();
     const parsed = JSON.parse(raw) as SaveState;
     if (parsed && parsed.version === 2) {
-      return { ...makeFreshState(), ...parsed, toast: null };
+      const base = makeFreshState();
+      return {
+        ...base,
+        ...parsed,
+        suami: { ...base.suami, ...parsed.suami, personalMoney: parsed.suami?.personalMoney ?? 0 },
+        istri: { ...base.istri, ...parsed.istri, personalMoney: parsed.istri?.personalMoney ?? 0 },
+        ledger: Array.isArray(parsed.ledger) ? parsed.ledger : [],
+        toast: null,
+      };
     }
   } catch {
     // ignore corrupt save
@@ -627,6 +628,9 @@ interface GameActions {
   // Budget & Taxes & PiggyBanks
   payMonthlyBills: () => void;
   depositPiggyBank: (which: 'laut' | 'ps5', amount: number) => void;
+  transferMoney: (from: 'bersama' | Role, to: 'bersama' | Role, amount: number) => void;
+  clearPurchaseHistory: () => void;
+  initFreshWorld: (worldCode: string, role: Role, playerNick: string, partnerNick?: string) => void;
 
   // WA Sunny
   sendWaMessage: (text: string, channel: 'warga' | 'pasangan' | 'japri', japriNpcId?: string, sticker?: string) => void;
@@ -994,7 +998,17 @@ export const useGameStore = create<GameStore>((set, get) => ({
             netPay: net,
           };
           s.paySlips = [slip, ...s.paySlips];
-          addLedger(s, `Gaji ${ch.name} (${ch.career.companyName})`, net, 'gaji');
+          ch.personalMoney = (ch.personalMoney ?? 0) + net;
+          s.ledger = [
+            {
+              id: `tx_pay_${s.day}_${role}_${Date.now()}`,
+              day: s.day,
+              label: `Gaji ${ch.name} → Dompet ${role === 'suami' ? 'Suami' : 'Istri'} (${ch.career.companyName})`,
+              amount: net,
+              category: 'gaji' as const,
+            },
+            ...s.ledger,
+          ].slice(0, 120);
 
           // Reset monthly counters & check promotion
           ch.career.daysWorkedThisMonth = 0;
@@ -2010,6 +2024,72 @@ export const useGameStore = create<GameStore>((set, get) => ({
       persist(s);
       return s;
     });
+  },
+
+  transferMoney: (from, to, amount) => {
+    set((prev) => {
+      const amt = Math.round(amount);
+      if (amt <= 0 || from === to) return prev;
+      const s: SaveState = cloneState(prev);
+      const getBal = (k: 'bersama' | Role) => (k === 'bersama' ? s.money : s[k].personalMoney ?? 0);
+      const setBal = (k: 'bersama' | Role, val: number) => {
+        if (k === 'bersama') s.money = Math.max(0, val);
+        else s[k].personalMoney = Math.max(0, val);
+      };
+      const labelOf = (k: 'bersama' | Role) =>
+        k === 'bersama' ? 'Uang Bersama' : k === 'suami' ? `Dompet ${s.suami.name} (Suami)` : `Dompet ${s.istri.name} (Istri)`;
+
+      if (getBal(from) < amt) {
+        s.toast = { id: ++toastSeq, text: `Saldo ${labelOf(from)} belum cukup (${formatRp(amt)}).`, tone: 'warn' };
+        return s;
+      }
+      setBal(from, getBal(from) - amt);
+      setBal(to, getBal(to) + amt);
+      s.ledger = [
+        {
+          id: `tx_tr_${s.day}_${Date.now()}`,
+          day: s.day,
+          label: `Transfer ${labelOf(from)} → ${labelOf(to)}`,
+          amount: amt,
+          category: 'kejadian' as const,
+        },
+        ...s.ledger,
+      ].slice(0, 120);
+      s.toast = { id: ++toastSeq, text: `Transfer ${formatRp(amt)} dari ${labelOf(from)} ke ${labelOf(to)} berhasil!`, tone: 'good' };
+      persist(s);
+      return s;
+    });
+  },
+
+  clearPurchaseHistory: () => {
+    set((prev) => {
+      const s: SaveState = cloneState(prev);
+      s.ledger = [];
+      s.paySlips = [];
+      s.toast = { id: ++toastSeq, text: 'Semua riwayat pembelian berhasil dibersihkan dari nol!', tone: 'good' };
+      persist(s);
+      return s;
+    });
+  },
+
+  initFreshWorld: (worldCode, role, playerNick, partnerNick) => {
+    const fresh = makeFreshState(
+      role === 'suami' ? playerNick || 'Aa' : partnerNick || 'Aa',
+      role === 'istri' ? playerNick || 'Neng' : partnerNick || 'Neng',
+      role,
+      'solo'
+    );
+    fresh.worldCode = worldCode;
+    fresh.started = true;
+    fresh.money = 1000000;
+    fresh.suami.personalMoney = 0;
+    fresh.istri.personalMoney = 0;
+    fresh.ledger = [];
+    fresh.paySlips = [];
+    const s11 = buildStoryScene('1.1', fresh);
+    if (s11) fresh.activeScene = s11;
+    persist(fresh);
+    set(fresh);
   },
 
   depositPiggyBank: (which, amount) => {

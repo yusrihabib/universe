@@ -443,7 +443,7 @@ export function createDailyMissions(day: number, role: Role = 'suami'): MissionI
       scope: 'harian',
       roleOnly: 'suami',
       title: 'Sapa Tetangga (Pak Darto/Pak Budi/Raka)',
-      desc: 'Jaga keakraban bapak-bapak & warga desa lewat menu 9 NPC.',
+      desc: 'Jaga keakraban bapak-bapak & warga desa lewat WA atau jalan langsung keliling desa.',
       target: 1,
       rewardCoins: 10,
     },
