@@ -41,19 +41,49 @@
   pointer-events: auto;
 }
 
-/* Compact Floating v2 Control Bar above v1 bottom dock */
+/* Hide old v1 top-left profile, clock, and mini-quest so unified top-left v2 panel replaces them cleanly! */
+#root .hud .pill.me,
+#root .hud .pill.clock,
+#root .hud .quest {
+  display: none !important;
+}
+
+/* Keep v1 top-right controls (Rp wallet, Undang, notifications) pinned right even when top-left v1 pills are hidden */
+#root .hud .tr-col {
+  margin-left: auto !important;
+}
+
+@media (max-width: 560px) {
+  #root .hud .tr-col {
+    max-width: 128px !important;
+  }
+  #root .hud .tr-col > :not(.tr-row),
+  #root .hud .tr-col > :not(.tr-row) > * {
+    max-width: 118px !important;
+    min-width: 0 !important;
+    font-size: 10px !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+  #root .hud .tr-col > :not(.tr-row) {
+    padding: 3px 7px !important;
+  }
+}
+
+/* Unified Top-Left Profile + Emosi + v2 Panel */
 .v2-bar {
   position: fixed;
-  left: 10px;
-  bottom: calc(84px + env(safe-area-inset-bottom, 0px));
-  width: min(358px, calc(100vw - 82px));
+  top: calc(8px + env(safe-area-inset-top, 0px));
+  left: 8px;
+  width: min(296px, calc(100vw - 148px));
   background: rgba(255, 251, 242, 0.96);
   border: 2.2px solid var(--wood-dark);
   border-radius: 18px;
-  padding: 7px 9px;
-  box-shadow: 0 6px 20px rgba(32, 20, 12, 0.28);
+  padding: 7px 8px;
+  box-shadow: 0 6px 20px rgba(32, 20, 12, 0.24);
   display: grid;
-  gap: 6px;
+  gap: 5px;
 }
 
 .v2-bar-top {
@@ -72,42 +102,50 @@
   border-radius: 99px;
   padding: 2px 8px;
   font-family: var(--v2-display);
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--wood-dark);
   cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .v2-chip-day {
+  background: transparent;
+  border: 0;
+  padding: 0 2px;
   font-family: var(--v2-display);
-  font-size: 11.5px;
+  font-size: 10.5px;
   font-weight: 600;
   color: #6B462D;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  cursor: pointer;
+  min-width: 0;
 }
 
 .v2-icon-btn {
   width: 26px;
   height: 26px;
-  border-radius: 9px;
+  border-radius: 8px;
   border: 1.5px solid #C8B090;
   background: #FFF7E8;
   color: var(--wood-dark);
   display: grid;
   place-items: center;
   cursor: pointer;
+  flex: none;
 }
 
 .v2-emo-row {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 4px;
+  gap: 3px;
   background: #FFF3DF;
   border: 1.4px solid #E5CFAF;
   border-radius: 10px;
-  padding: 4px 6px;
-  font-size: 11px;
+  padding: 3px 4px;
+  font-size: 10px;
   font-weight: 700;
   text-align: center;
   color: var(--muted);
@@ -115,11 +153,13 @@
 
 .v2-emo-row b {
   color: var(--wood-dark);
+  display: block;
+  font-size: 11.5px;
 }
 
 .v2-cta-row {
   display: flex;
-  gap: 5px;
+  gap: 4px;
   align-items: center;
   flex-wrap: wrap;
 }
@@ -132,23 +172,41 @@
 
 .v2-qbtn {
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 3px;
-  padding: 5px 4px;
+  gap: 2px;
+  padding: 4px 2px;
   border-radius: 9px;
   border: 1.5px solid #C8B090;
   background: #FFFFFF;
   color: var(--wood-dark);
   font-family: var(--v2-display);
-  font-size: 11px;
+  font-size: 9.5px;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .v2-qbtn:hover {
   background: #FFE8CA;
+}
+
+@media (min-width: 520px) {
+  .v2-chip-day {
+    font-size: 11px;
+  }
+  .v2-qbtn {
+    flex-direction: row;
+    gap: 3px;
+    padding: 4px 3px;
+    font-size: 10.5px;
+  }
+  .v2-emo-row b {
+    display: inline;
+  }
 }
 
 /* Scoped Shared Buttons & Modals inside #v2-root */

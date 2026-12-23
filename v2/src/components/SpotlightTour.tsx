@@ -14,15 +14,15 @@ interface TourStepDef {
 
 const STEPS: TourStepDef[] = [
   {
-    selector: '.pill.me, .me-info',
-    title: '1/6 · Profil & Kebutuhan Karakter',
-    desc: 'Ketuk di sini untuk cek Level, Ganti Baju, Pengaturan, serta pantau Energi (E), Kenyang (K), dan Mood (M) karaktermu.',
+    selector: '.v2-bar',
+    title: '1/5 · Profil, 4 Emosi & Panel Cerita v2',
+    desc: 'Ketuk namamu untuk Profil/Ganti Baju, pantau 4 emosi (Lelah, Kesal, Rindu, Percaya), lanjutkan naskah Bab 1–6, masak 7 resep Sunda, dan klaim Koin Cinta di sini!',
     v1Panel: 'profile',
     actionLabel: 'Intip Profil',
   },
   {
     selector: '.pill.coins',
-    title: '2/6 · Dompet, Tabungan & Bayar Pajak Bulanan',
+    title: '2/5 · Dompet, Tabungan & Bayar Pajak Bulanan',
     desc: 'Saldo rumah tangga ada di sini! Ketuk untuk menabung bersama & membayar Tagihan/Pajak bulanan (Listrik, WiFi, PDAM, PBB) mulai Hari 29.',
     v1Panel: 'wallet',
     v1PanelData: 'tagihan',
@@ -30,26 +30,19 @@ const STEPS: TourStepDef[] = [
   },
   {
     selector: 'button[aria-label="HP SunnyPhone"]',
-    title: '3/6 · Tombol HP (SunnyPhone & WA Sunny)',
+    title: '3/5 · Tombol HP (SunnyPhone & WA Sunny)',
     desc: 'Ketuk tombol HP ini untuk membuka WA Sunny (grup Warga Sunnyvale & chat pasangan), Shoppy, SunnyJek, dan e-wallet!',
     v1Panel: 'phone',
     actionLabel: 'Buka HP Sekarang',
   },
   {
     selector: '.dock',
-    title: '4/6 · Menu Utama Desa (Dunia, Jurnal, Tas, Keluarga)',
+    title: '4/5 · Menu Utama Desa (Dunia, Jurnal, Tas, Keluarga)',
     desc: 'Gunakan dock ini untuk buka Peta Desa (Dunia), cek Misi (Jurnal), isi Tas, serta mengelola Keluarga & Rumah.',
   },
   {
-    selector: '.v2-bar',
-    title: '5/6 · Panel Cerita v2 (Bab 1–6, 4 Emosi & Masak Sunda)',
-    desc: 'Ini pusat petualangan v2! Pantau 4 emosi (Lelah, Kesal, Rindu, Percaya), lanjutkan naskah Bab 1–6, masak 7 resep Sunda, CV & interview, dan klaim Koin Cinta.',
-    v2Modal: 'missions',
-    actionLabel: 'Buka Misi v2',
-  },
-  {
     selector: '.v2-furn-btn',
-    title: '6/6 · Furnitur [PILIH: BERDUA] dari Rumah Kosong',
+    title: '5/5 · Furnitur [PILIH: BERDUA] dari Rumah Kosong',
     desc: 'Rumahmu mulai benar-benar kosong! Kumpulkan Koin Cinta lalu ajukan furnitur di sini—setelah disepakati berdua, barangnya langsung muncul di rumah 3D!',
     v2Modal: 'furniture',
     actionLabel: 'Lihat Katalog',

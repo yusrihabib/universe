@@ -706,7 +706,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
   nextSpotlight: () =>
     set((prev) => {
       const nextStep = prev.spotlightStep + 1;
-      if (nextStep >= 6) {
+      if (nextStep >= 5) {
         const doneState = { ...prev, spotlightStep: -1, spotlightDone: true };
         persist(doneState);
         return doneState;

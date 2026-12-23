@@ -8,10 +8,10 @@ import {
   FastForward,
   Home,
   Moon,
-  RefreshCw,
   Smartphone,
   Sparkles,
   Sun,
+  User,
   Users,
   UtensilsCrossed,
   Wallet,
@@ -20,6 +20,7 @@ import {
 import { formatRp, getCalendarInfo, useGameStore } from './store/useGameStore';
 import {
   getV1Bridge,
+  openV1Panel,
   syncEmptyDay1HouseToV1,
   syncV2FurnitureToV1,
   syncV2KitchenToV1,
@@ -40,6 +41,7 @@ import { NpcModal } from './components/NpcModal';
 export default function App() {
   const [inV1Game, setInV1Game] = useState(false);
   const [barExpanded, setBarExpanded] = useState(true);
+  const [v1PlayerNick, setV1PlayerNick] = useState('');
 
   const activeRole = useGameStore((s) => s.activeRole);
   const suami = useGameStore((s) => s.suami);
@@ -61,7 +63,6 @@ export default function App() {
   const sleepNextDay = useGameStore((s) => s.sleepNextDay);
   const skipToNextStoryDay = useGameStore((s) => s.skipToNextStoryDay);
   const setModal = useGameStore((s) => s.setModal);
-  const switchActiveRole = useGameStore((s) => s.switchActiveRole);
   const startSpotlight = useGameStore((s) => s.startSpotlight);
   const brushTeeth = useGameStore((s) => s.brushTeeth);
   const clearToast = useGameStore((s) => s.clearToast);
@@ -70,43 +71,60 @@ export default function App() {
   // Subscribe to v1 bridge so v2 overlay activates ONLY when inside the live v1 3D world!
   useEffect(() => {
     let unsubH: (() => void) | null = null;
+    let unsubCj: (() => void) | null = null;
     const attach = () => {
       const b = getV1Bridge();
       if (!b) return false;
+
+      const syncPlayerFromV1 = () => {
+        const me = b.cj.getState().me as { nick?: string; name?: string; look?: { hijab?: boolean } } | null;
+        const partner = b.lj.getState().partner;
+        if (!me) return;
+
+        const realNick = (me.nick || me.name || '').trim();
+        if (realNick) setV1PlayerNick(realNick);
+
+        // Lock single character role automatically from the player's v1 character (no switching!)
+        const detectedRole = me.look?.hijab ? 'istri' : 'suami';
+        const st = useGameStore.getState();
+        const updates: Partial<typeof st> = {
+          started: true,
+          playMode: 'solo',
+          activeRole: detectedRole,
+        };
+
+        if (detectedRole === 'istri') {
+          updates.istri = { ...st.istri, name: realNick || st.istri.name };
+          if (partner?.nick) updates.suami = { ...st.suami, name: partner.nick };
+        } else {
+          updates.suami = { ...st.suami, name: realNick || st.suami.name };
+          if (partner?.nick) updates.istri = { ...st.istri, name: partner.nick };
+        }
+
+        // Launch Scene 1.1 immediately on first entry into v1 3D house & ensure house starts empty!
+        if (!st.completedSceneIds.includes('1.1') && !st.activeScene) {
+          const merged = { ...st, ...updates };
+          const s11 = buildStoryScene('1.1', merged);
+          if (s11) updates.activeScene = s11;
+          syncEmptyDay1HouseToV1();
+        }
+        useGameStore.setState(updates);
+      };
 
       const checkScreen = () => {
         const isGame = b.H.getState().screen === 'game';
         setInV1Game(isGame);
         if (isGame) {
-          const st = useGameStore.getState();
-          const me = b.cj.getState().me;
-          const partner = b.lj.getState().partner;
-
-          // Pull real v1 player & partner names cleanly!
-          const updates: Partial<typeof st> = { started: true };
-          if (me?.nick && st.suami.name === 'Aa' && st.activeRole === 'suami') {
-            updates.suami = { ...st.suami, name: me.nick };
-          } else if (me?.nick && st.istri.name === 'Neng' && st.activeRole === 'istri') {
-            updates.istri = { ...st.istri, name: me.nick };
-          }
-          if (partner?.nick && st.istri.name === 'Neng' && st.activeRole === 'suami') {
-            updates.istri = { ...st.istri, name: partner.nick };
-          }
-
-          // Launch Scene 1.1 immediately on first entry into v1 3D house & ensure house starts empty!
-          if (!st.completedSceneIds.includes('1.1') && !st.activeScene) {
-            const merged = { ...st, ...updates };
-            const s11 = buildStoryScene('1.1', merged);
-            if (s11) updates.activeScene = s11;
-            syncEmptyDay1HouseToV1();
-          }
-          useGameStore.setState(updates);
-          syncV2MoneyToV1(st.money);
+          syncPlayerFromV1();
+          syncV2MoneyToV1(useGameStore.getState().money);
         }
       };
 
       checkScreen();
       unsubH = b.H.subscribe(checkScreen);
+      unsubCj = b.cj.subscribe(() => {
+        if (b.H.getState().screen === 'game') syncPlayerFromV1();
+      });
       return true;
     };
 
@@ -117,9 +135,13 @@ export default function App() {
       return () => {
         clearInterval(iv);
         unsubH?.();
+        unsubCj?.();
       };
     }
-    return () => unsubH?.();
+    return () => {
+      unsubH?.();
+      unsubCj?.();
+    };
   }, []);
 
   // Live sync v2 money -> v1 real coin HUD!
@@ -159,6 +181,7 @@ export default function App() {
   if (!inV1Game) return null;
 
   const activeChar = activeRole === 'suami' ? suami : istri;
+  const displayName = v1PlayerNick || activeChar.name;
   const cal = getCalendarInfo(day);
   const chapterMeta = CHAPTERS_SEASON_1[Math.min(CHAPTERS_SEASON_1.length - 1, Math.max(0, chapter - 1))];
   const claimableCount = missions.filter((m) => !m.claimed && m.progress >= m.target).length;
@@ -168,7 +191,7 @@ export default function App() {
   const isSleepTime = phase === 'malam' || (day === 1 && completedSceneIds.includes('1.5'));
 
   const phaseActionLabel = day1NeedsNextScene
-    ? 'Lanjut Cerita Hari 1 →'
+    ? 'Lanjut Cerita Hari 1'
     : isSleepTime
     ? `Tidur → Hari ${day + 1}`
     : phase === 'pagi'
@@ -194,105 +217,108 @@ export default function App() {
         </div>
       )}
 
-      {/* Compact v2 Musim 1 Dock Bar (floats neatly above v1 bottom dock, collapsible!) */}
+      {/* Unified Top-Left Profile + 4 Emotions + v2 Story Panel (replaces old v1 top-left profile!) */}
       <div className="v2-bar">
         <div className="v2-bar-top">
           <button
             className="v2-chip"
-            onClick={switchActiveRole}
-            title="Ganti peran Suami / Istri"
+            onClick={() => openV1Panel('profile')}
+            title="Buka Profil, Ganti Baju & Pengaturan"
           >
-            {activeRole === 'suami' ? '👨' : '👩'} <b>{activeChar.name}</b>
-            <RefreshCw size={11} />
+            <User size={12} /> <b>{displayName}</b>
           </button>
 
-          <span className="v2-chip-day">
-            Bab {chapter} · Hari {day} ({cal.dayName}) · 💛 {loveCoins}
-          </span>
+          <button
+            className="v2-chip-day"
+            onClick={() => openV1Panel('time')}
+            title="Atur / Lewati Waktu"
+          >
+            Bab {chapter} · H{day} ({cal.dayName.slice(0, 3)}) · 💛{loveCoins}
+          </button>
 
-          <div style={{ display: 'flex', gap: 4 }}>
+          <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
             <button
               className="v2-icon-btn"
               onClick={startSpotlight}
               title="Panduan Interaktif (Spotlight Tour)"
               aria-label="Panduan Interaktif"
             >
-              <Compass size={14} />
+              <Compass size={13} />
             </button>
             <button
               className="v2-icon-btn"
               onClick={() => setBarExpanded((e) => !e)}
-              title={barExpanded ? 'Ciutkan Panel v2' : 'Buka Panel v2'}
-              aria-label="Toggle Panel v2"
+              title={barExpanded ? 'Ciutkan Menu' : 'Buka Menu'}
+              aria-label="Toggle Menu v2"
             >
-              {barExpanded ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
+              {barExpanded ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
             </button>
           </div>
         </div>
 
+        {/* 4 Emotions Live Strip — Always Visible */}
+        <div className="v2-emo-row">
+          <span>Lelah <b>{activeChar.emotions.lelah}</b></span>
+          <span style={{ color: activeChar.emotions.kesal >= 40 ? '#C63636' : undefined }}>
+            Kesal <b>{activeChar.emotions.kesal}</b>
+          </span>
+          <span>Rindu <b>{activeChar.emotions.rindu}</b></span>
+          <span style={{ color: '#3F7A38' }}>Percaya <b>{activeChar.emotions.percaya}</b></span>
+        </div>
+
+        {/* Primary Story / Phase CTA Row */}
+        <div className="v2-cta-row">
+          <button
+            className={`btn sm ${isSleepTime ? 'sage' : 'primary'}`}
+            style={{ flex: 1 }}
+            onClick={() => (isSleepTime ? sleepNextDay() : advancePhase())}
+          >
+            {isSleepTime ? <Moon size={13} /> : <Sun size={13} />}
+            {phaseActionLabel}
+          </button>
+          {day >= 8 && day < 98 && (
+            <button
+              className="btn sm"
+              onClick={skipToNextStoryDay}
+              title="Lompat cepat ke hari adegan cerita berikutnya"
+            >
+              <FastForward size={12} /> Cerita
+            </button>
+          )}
+          {hasJengkolBreath && (
+            <button className="btn sm rose" onClick={brushTeeth}>
+              🪥 Sikat Gigi!
+            </button>
+          )}
+        </div>
+
         {barExpanded && (
-          <>
-            {/* 4 Emotions Live Strip */}
-            <div className="v2-emo-row">
-              <span>Lelah <b>{activeChar.emotions.lelah}</b></span>
-              <span style={{ color: activeChar.emotions.kesal >= 40 ? '#C63636' : undefined }}>
-                Kesal <b>{activeChar.emotions.kesal}</b>
-              </span>
-              <span>Rindu <b>{activeChar.emotions.rindu}</b></span>
-              <span style={{ color: '#3F7A38' }}>Percaya <b>{activeChar.emotions.percaya}</b></span>
-            </div>
-
-            {/* Primary Story / Phase CTA Row */}
-            <div className="v2-cta-row">
-              <button
-                className={`btn sm ${isSleepTime ? 'sage' : 'primary'}`}
-                style={{ flex: 1 }}
-                onClick={() => (isSleepTime ? sleepNextDay() : advancePhase())}
-              >
-                {isSleepTime ? <Moon size={14} /> : <Sun size={14} />}
-                {phaseActionLabel}
-              </button>
-              {day >= 8 && day < 98 && (
-                <button
-                  className="btn sm"
-                  onClick={skipToNextStoryDay}
-                  title="Lompat cepat ke hari adegan cerita berikutnya"
-                >
-                  <FastForward size={13} /> Cerita
-                </button>
-              )}
-              {hasJengkolBreath && (
-                <button className="btn sm rose" onClick={brushTeeth}>
-                  🪥 Sikat Gigi!
-                </button>
-              )}
-            </div>
-
-            {/* Quick v2 Feature Buttons */}
-            <div className="v2-quick-row">
-              <button className="v2-qbtn" onClick={() => setModal('missions')}>
-                <BookOpen size={13} /> Misi{claimableCount > 0 ? ` (${claimableCount})` : ''}
-              </button>
-              <button className="v2-qbtn" onClick={() => setModal('cooking')}>
-                <UtensilsCrossed size={13} /> Masak 7
-              </button>
-              <button className="v2-qbtn" onClick={() => setModal('career')}>
-                <Briefcase size={13} /> Karier
-              </button>
-              <button className="v2-qbtn v2-furn-btn" onClick={() => setModal('furniture')}>
-                <Home size={13} /> Furnitur
-              </button>
-              <button className="v2-qbtn" onClick={() => setModal('budget')}>
-                <Wallet size={13} /> Kas{billsDueNow ? ' !' : ''}
-              </button>
-              <button className="v2-qbtn" onClick={() => setModal('phone')}>
-                <Smartphone size={13} /> WA v2
-              </button>
-              <button className="v2-qbtn" onClick={() => setModal('npcs')}>
-                <Users size={13} /> 9 NPC
-              </button>
-            </div>
-          </>
+          <div className="v2-quick-row">
+            <button className="v2-qbtn" onClick={() => setModal('missions')}>
+              <BookOpen size={12} /> Misi{claimableCount > 0 ? ` (${claimableCount})` : ''}
+            </button>
+            <button className="v2-qbtn" onClick={() => setModal('cooking')}>
+              <UtensilsCrossed size={12} /> Masak 7
+            </button>
+            <button className="v2-qbtn" onClick={() => setModal('career')}>
+              <Briefcase size={12} /> Karier
+            </button>
+            <button className="v2-qbtn v2-furn-btn" onClick={() => setModal('furniture')}>
+              <Home size={12} /> Furnitur
+            </button>
+            <button className="v2-qbtn" onClick={() => setModal('budget')}>
+              <Wallet size={12} /> Kas{billsDueNow ? ' !' : ''}
+            </button>
+            <button className="v2-qbtn" onClick={() => setModal('phone')}>
+              <Smartphone size={12} /> WA v2
+            </button>
+            <button className="v2-qbtn" onClick={() => setModal('npcs')}>
+              <Users size={12} /> 9 NPC
+            </button>
+            <button className="v2-qbtn" onClick={() => openV1Panel('profile')}>
+              <User size={12} /> Profil
+            </button>
+          </div>
         )}
       </div>
 
