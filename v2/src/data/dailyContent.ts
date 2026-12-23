@@ -1,4 +1,4 @@
-import type { MissionItem } from '../types/game';
+import type { MissionItem, Role } from '../types/game';
 
 export interface AfterWorkVariation {
   id: string;
@@ -383,28 +383,177 @@ export const WEEKEND_ACTIVITIES: WeekendActivity[] = [
   },
 ];
 
-export function createDailyMissions(day: number): MissionItem[] {
-  const pool: Array<Omit<MissionItem, 'claimed' | 'progress'>> = [
-    { id: `d_sarapan_${day}`, scope: 'harian', title: 'Sarapan Bareng', desc: 'Mulai pagi hari dengan sarapan & pamitan bersama.', target: 1, rewardCoins: 10 },
-    { id: `d_tepat_${day}`, scope: 'harian', title: 'Aktif Seharian', desc: 'Selesaikan aktivitas utama hari ini (kerja/akhir pekan).', target: 1, rewardCoins: 10 },
-    { id: `d_chat_${day}`, scope: 'harian', title: 'Balas Chat & Obrolan', desc: 'Kirim balasan di WA Sunny atau selesaikan obrolan sore.', target: 1, rewardCoins: 10 },
-    { id: `d_warga_${day}`, scope: 'harian', title: 'Sapa Warga Desa', desc: 'Kunjungi atau sapa tetangga di menu Warga.', target: 1, rewardCoins: 10 },
-    { id: `d_masak_${day}`, scope: 'harian', title: 'Masak Hidangan Sunda', desc: 'Masak 1 hidangan (Karedok / resep dapur) hari ini.', target: 1, rewardCoins: 10 },
+export const ROLE_DUTY_SUMMARY: Record<Role, { label: string; badge: string; focus: string; exclusives: string }> = {
+  suami: {
+    label: '👨 Peran: SUAMI',
+    badge: 'KHUSUS SUAMI',
+    focus: 'Fokus utama: karier & nafkah, cek motor & antar-jemput, angkat galon/cek listrik & pintu, mengabari istri tepat waktu, serta bantu jaga warga.',
+    exclusives: 'Item karakter eksklusif Suami: Kemeja Dasi, Baju Koko, Peci, Topi, rambut Pendek.',
+  },
+  istri: {
+    label: '👩 Peran: ISTRI',
+    badge: 'KHUSUS ISTRI',
+    focus: 'Fokus utama: karier (sebelum punya anak), siapkan sarapan & bekal, masak 7 resep Sunda, cek stok dapur & buku kas, rapikan rumah, serta silaturahmi warga.',
+    exclusives: 'Item karakter eksklusif Istri: Hijab (Segi Empat/Pashmina/Bergo), Gaun, Tunik Batik, Sepatu Flat, Jepit Bunga, rambut Panjang/Kepang/Cepol.',
+  },
+};
+
+export function createDailyMissions(day: number, role: Role = 'suami'): MissionItem[] {
+  const suamiPool: Array<Omit<MissionItem, 'claimed' | 'progress'>> = [
+    {
+      id: `d_sarapan_suami_motor_${day}`,
+      scope: 'harian',
+      roleOnly: 'suami',
+      actionLabel: 'Panaskan Motor',
+      title: 'Cek Motor & Antar-Jemput',
+      desc: 'Panaskan motor pagi hari, cek bensin, & pamitan hangat sebelum berangkat kerja.',
+      target: 1,
+      rewardCoins: 10,
+    },
+    {
+      id: `d_tepat_suami_kerja_${day}`,
+      scope: 'harian',
+      roleOnly: 'suami',
+      title: 'Fokus Nafkah & Kerja Tepat Waktu',
+      desc: 'Selesaikan aktivitas kerja utama (atau kegiatan akhir pekan) hari ini tanpa bolos.',
+      target: 1,
+      rewardCoins: 10,
+    },
+    {
+      id: `d_chat_suami_kabar_${day}`,
+      scope: 'harian',
+      roleOnly: 'suami',
+      title: 'Kabari Istri & Obrolan Pulang',
+      desc: 'Kirim kabar di WA Sunny atau ajak istri ngobrol pulang kerja biar tidak kesal.',
+      target: 1,
+      rewardCoins: 10,
+    },
+    {
+      id: `d_suami_galon_${day}`,
+      scope: 'harian',
+      roleOnly: 'suami',
+      actionLabel: 'Angkat Galon',
+      title: 'Angkat Galon & Cek Listrik/Pintu',
+      desc: 'Tugas fisik Suami di rumah: ganti galon air, cek token listrik, & kunci pintu malam.',
+      target: 1,
+      rewardCoins: 10,
+    },
+    {
+      id: `d_warga_suami_tetangga_${day}`,
+      scope: 'harian',
+      roleOnly: 'suami',
+      title: 'Sapa Tetangga (Pak Darto/Pak Budi/Raka)',
+      desc: 'Jaga keakraban bapak-bapak & warga desa lewat menu 9 NPC.',
+      target: 1,
+      rewardCoins: 10,
+    },
   ];
-  // Pick 3 of 5 deterministically by day
+
+  const istriPool: Array<Omit<MissionItem, 'claimed' | 'progress'>> = [
+    {
+      id: `d_sarapan_istri_bekal_${day}`,
+      scope: 'harian',
+      roleOnly: 'istri',
+      actionLabel: 'Siapkan Bekal',
+      title: 'Siapkan Sarapan & Bekal Kerja',
+      desc: 'Siapkan sarapan pagi hangat & kotak bekal sebelum memulai aktivitas hari ini.',
+      target: 1,
+      rewardCoins: 10,
+    },
+    {
+      id: `d_masak_istri_sunda_${day}`,
+      scope: 'harian',
+      roleOnly: 'istri',
+      title: 'Masak Hidangan Sunda',
+      desc: 'Masak 1 resep Sunda (Karedok / Sayur Asem / Nasi Liwet, dll.) di menu Masak 7.',
+      target: 1,
+      rewardCoins: 10,
+    },
+    {
+      id: `d_istri_dapur_${day}`,
+      scope: 'harian',
+      roleOnly: 'istri',
+      actionLabel: 'Cek Dapur & Kas',
+      title: 'Cek Stok Dapur & Buku Kas',
+      desc: 'Cek sisa beras, gas, & catatan belanja harian agar anggaran bulanan tetap aman.',
+      target: 1,
+      rewardCoins: 10,
+    },
+    {
+      id: `d_istri_rapi_${day}`,
+      scope: 'harian',
+      roleOnly: 'istri',
+      actionLabel: 'Rapikan Rumah',
+      title: 'Rapikan Rumah & Lipat Cucian',
+      desc: 'Bereskan ruang tamu & lipat jemuran agar rumah kontrakan selalu nyaman & wangi.',
+      target: 1,
+      rewardCoins: 10,
+    },
+    {
+      id: `d_warga_istri_silaturahmi_${day}`,
+      scope: 'harian',
+      roleOnly: 'istri',
+      title: 'Silaturahmi Ibu-Ibu & Grup WA',
+      desc: 'Sapa Bu Sari, Bu Ratna, Nina, atau balas obrolan hangat di grup WA Sunnyvale.',
+      target: 1,
+      rewardCoins: 10,
+    },
+  ];
+
+  const pool = role === 'istri' ? istriPool : suamiPool;
   const start = (day - 1) % pool.length;
   const picked = [0, 1, 2].map((i) => pool[(start + i) % pool.length]);
   return picked.map((m) => ({ ...m, progress: 0, claimed: false, partnerClaimed: false }));
 }
 
-export function createWeeklyMissions(week: number): MissionItem[] {
+export function createWeeklyMissions(week: number, role: Role = 'suami'): MissionItem[] {
   const recipeRewards = ['pepes_ikan_mas', 'nasi_liwet', 'ayam_lengkuas'];
+  if (role === 'istri') {
+    return [
+      {
+        id: `w_masak_istri_${week}`,
+        scope: 'mingguan',
+        roleOnly: 'istri',
+        title: '3 Resep Sunda Andalan Istri',
+        desc: 'Masak 3 hidangan Sunda lezat untuk meja makan minggu ini.',
+        target: 3,
+        progress: 0,
+        rewardCoins: 15,
+        rewardRecipeId: recipeRewards[(week - 1) % recipeRewards.length],
+        claimed: false,
+      },
+      {
+        id: `w_kerja_istri_${week}`,
+        scope: 'mingguan',
+        roleOnly: 'istri',
+        title: 'Karier & Rumah Seimbang (5 Hari)',
+        desc: 'Jalani 5 hari kerja (sebelum punya anak) sambil tetap menjaga kehangatan rumah.',
+        target: 5,
+        progress: 0,
+        rewardMoney: 25000,
+        claimed: false,
+      },
+      {
+        id: `w_weekend_istri_${week}`,
+        scope: 'mingguan',
+        roleOnly: 'berdua',
+        title: 'Akhir Pekan Hangat Berdua',
+        desc: 'Belanja pasar pagi atau jalan santai akhir pekan bersama suami.',
+        target: 1,
+        progress: 0,
+        rewardMoney: 25000,
+        claimed: false,
+      },
+    ];
+  }
+
   return [
     {
-      id: `w_kerja_${week}`,
+      id: `w_kerja_suami_${week}`,
       scope: 'mingguan',
-      title: '5 Hari Kerja Penuh',
-      desc: 'Selesaikan 5 hari kerja dalam minggu ini.',
+      roleOnly: 'suami',
+      title: '5 Hari Kerja Penuh (Tulang Punggung)',
+      desc: 'Selesaikan 5 hari kerja penuh tanpa bolos untuk menopang ekonomi rumah tangga.',
       target: 5,
       progress: 0,
       rewardMoney: 25000,
@@ -412,20 +561,22 @@ export function createWeeklyMissions(week: number): MissionItem[] {
       claimed: false,
     },
     {
-      id: `w_masak_${week}`,
+      id: `w_masak_suami_siaga_${week}`,
       scope: 'mingguan',
-      title: '3 Masakan Sunda',
-      desc: 'Masak 3 hidangan Sunda dalam seminggu.',
+      roleOnly: 'suami',
+      title: 'Suami Siaga Bantu di Rumah',
+      desc: 'Bantu angkat galon, cek motor, atau ikut masak bersama istri 3 kali minggu ini.',
       target: 3,
       progress: 0,
       rewardCoins: 15,
       claimed: false,
     },
     {
-      id: `w_weekend_${week}`,
+      id: `w_weekend_suami_${week}`,
       scope: 'mingguan',
-      title: 'Akhir Pekan Hangat',
-      desc: 'Lakukan 1 aktivitas akhir pekan atau kencan bersama.',
+      roleOnly: 'berdua',
+      title: 'Kerja Bakti / Quality Time Akhir Pekan',
+      desc: 'Ikut kerja bakti warga atau ajak istri jalan-jalan akhir pekan.',
       target: 1,
       progress: 0,
       rewardMoney: 25000,
@@ -434,13 +585,42 @@ export function createWeeklyMissions(week: number): MissionItem[] {
   ];
 }
 
-export function createMonthlyMissions(month: number): MissionItem[] {
+export function createMonthlyMissions(month: number, role: Role = 'suami'): MissionItem[] {
+  if (role === 'istri') {
+    return [
+      {
+        id: `m_tagihan_istri_${month}`,
+        scope: 'bulanan',
+        roleOnly: 'istri',
+        title: 'Bendahara Rumah Tangga Hebat',
+        desc: 'Atur amplop kas & lunasi tagihan bulanan Hari 29 tanpa menunggak.',
+        target: 1,
+        progress: 0,
+        rewardMoney: 100000,
+        rewardCoins: 20,
+        claimed: false,
+      },
+      {
+        id: `m_harmonis_istri_${month}`,
+        scope: 'bulanan',
+        roleOnly: 'istri',
+        title: 'Penjaga Kehangatan Rumah',
+        desc: 'Selesaikan 2 adegan cerita atau konflik rumah tangga dengan sabar & jujur.',
+        target: 2,
+        progress: 0,
+        rewardCoins: 25,
+        claimed: false,
+      },
+    ];
+  }
+
   return [
     {
-      id: `m_tagihan_${month}`,
+      id: `m_tagihan_suami_${month}`,
       scope: 'bulanan',
-      title: 'Tagihan Lunas Tepat Waktu',
-      desc: 'Bayar tagihan bulanan tanpa menunggak.',
+      roleOnly: 'suami',
+      title: 'Kewajiban & Tagihan Lunas Tepat Waktu',
+      desc: 'Pastikan tagihan bulanan Hari 29 (listrik, air, iuran) lunas tanpa menunggak.',
       target: 1,
       progress: 0,
       rewardMoney: 100000,
@@ -448,10 +628,11 @@ export function createMonthlyMissions(month: number): MissionItem[] {
       claimed: false,
     },
     {
-      id: `m_harmonis_${month}`,
+      id: `m_harmonis_suami_${month}`,
       scope: 'bulanan',
-      title: 'Selesaikan Konflik Baik-Baik',
-      desc: 'Selesaikan 2 adegan cerita atau kartu kejadian dengan bijak.',
+      roleOnly: 'suami',
+      title: 'Kepala Keluarga Bijak & Terbuka',
+      desc: 'Selesaikan 2 adegan cerita atau drama dengan jujur tanpa menyembunyikan masalah.',
       target: 2,
       progress: 0,
       rewardCoins: 25,

@@ -77,15 +77,36 @@ export default function App() {
       if (!b) return false;
 
       const syncPlayerFromV1 = () => {
-        const me = b.cj.getState().me as { nick?: string; name?: string; look?: { hijab?: boolean } } | null;
+        const me = b.cj.getState().me as {
+          nick?: string;
+          name?: string;
+          look?: { role?: 'suami' | 'istri'; hijab?: boolean; outfit?: string };
+        } | null;
         const partner = b.lj.getState().partner;
         if (!me) return;
 
         const realNick = (me.nick || me.name || '').trim();
         if (realNick) setV1PlayerNick(realNick);
 
-        // Lock single character role automatically from the player's v1 character (no switching!)
-        const detectedRole = me.look?.hijab ? 'istri' : 'suami';
+        // Lock single character role from v1 character creator (role field -> localStorage -> appearance fallback)
+        let savedRole: 'suami' | 'istri' | null = null;
+        try {
+          const raw = localStorage.getItem('olu_v2_locked_role');
+          if (raw === 'suami' || raw === 'istri') savedRole = raw;
+        } catch {
+          // ignore
+        }
+        const detectedRole: 'suami' | 'istri' =
+          me.look?.role === 'suami' || me.look?.role === 'istri'
+            ? me.look.role
+            : savedRole ??
+              (me.look?.hijab || me.look?.outfit === 'gaun' || me.look?.outfit === 'tunik' ? 'istri' : 'suami');
+        try {
+          localStorage.setItem('olu_v2_locked_role', detectedRole);
+        } catch {
+          // ignore
+        }
+
         const st = useGameStore.getState();
         const updates: Partial<typeof st> = {
           started: true,
@@ -109,6 +130,7 @@ export default function App() {
           syncEmptyDay1HouseToV1();
         }
         useGameStore.setState(updates);
+        useGameStore.getState().syncRoleMissions(detectedRole);
       };
 
       const checkScreen = () => {
@@ -225,7 +247,7 @@ export default function App() {
             onClick={() => openV1Panel('profile')}
             title="Buka Profil, Ganti Baju & Pengaturan"
           >
-            <User size={12} /> <b>{displayName}</b>
+            <span>{activeRole === 'istri' ? '👩' : '👨'}</span> <b>{displayName}</b>
           </button>
 
           <button

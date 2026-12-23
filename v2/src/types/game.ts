@@ -163,6 +163,8 @@ export interface WaMessage {
 export interface MissionItem {
   id: string;
   scope: 'harian' | 'mingguan' | 'bulanan';
+  roleOnly?: Role | 'berdua';
+  actionLabel?: string;
   title: string;
   desc: string;
   target: number;

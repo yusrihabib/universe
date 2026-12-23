@@ -231,9 +231,9 @@ function makeFreshState(
     waUnread: 1,
 
     missions: [
-      ...createDailyMissions(1),
-      ...createWeeklyMissions(1),
-      ...createMonthlyMissions(1),
+      ...createDailyMissions(1, activeRole),
+      ...createWeeklyMissions(1, activeRole),
+      ...createMonthlyMissions(1, activeRole),
     ],
     mailbox: [],
     ledger: [
@@ -634,6 +634,8 @@ interface GameActions {
   markWaRead: () => void;
 
   // Missions & Mailbox
+  syncRoleMissions: (role: Role) => void;
+  doRoleMissionAction: (missionId: string) => void;
   claimMission: (missionId: string, dualClaim?: boolean) => void;
   collectMailbox: (mailId: string) => void;
 
@@ -919,7 +921,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
       // Weekly mission refresh (every Senin)
       const keepMissions = s.missions.filter((m) => m.scope !== 'harian');
-      let updatedMissions = [...createDailyMissions(s.day), ...keepMissions];
+      let updatedMissions = [...createDailyMissions(s.day, s.activeRole), ...keepMissions];
       if (cal.dowIdx === 0 && s.day > 1) {
         // Send unclaimed weekly rewards to mailbox
         for (const m of keepMissions.filter((x) => x.scope === 'mingguan' && x.progress >= x.target && !x.claimed)) {
@@ -940,7 +942,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
         const weekNum = Math.floor((s.day - 1) / 7) + 1;
         updatedMissions = [
           ...updatedMissions.filter((m) => m.scope !== 'mingguan'),
-          ...createWeeklyMissions(weekNum),
+          ...createWeeklyMissions(weekNum, s.activeRole),
         ];
       }
 
@@ -959,7 +961,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
         }
         updatedMissions = [
           ...updatedMissions.filter((m) => m.scope !== 'bulanan'),
-          ...createMonthlyMissions(cal.month),
+          ...createMonthlyMissions(cal.month, s.activeRole),
         ];
       }
       s.missions = updatedMissions;
@@ -2054,7 +2056,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
         channel,
         japriNpcId,
       });
-      bumpMission(s, (id) => id.startsWith('d_chat_'));
+      bumpMission(s, (id) => id.startsWith('d_chat_') || (channel === 'warga' && id.startsWith('d_warga_istri_')));
 
       // Smart live reply!
       if (channel === 'pasangan') {
@@ -2101,6 +2103,66 @@ export const useGameStore = create<GameStore>((set, get) => ({
     });
   },
   markWaRead: () => set({ waUnread: 0 }),
+
+  syncRoleMissions: (role) => {
+    set((prev) => {
+      const needsRegen = prev.missions.some(
+        (m) => !m.roleOnly || (m.roleOnly !== 'berdua' && m.roleOnly !== role)
+      );
+      if (!needsRegen && prev.activeRole === role) return prev;
+      const s: SaveState = cloneState(prev);
+      s.activeRole = role;
+      const cal = getCalendarInfo(s.day);
+      const weekNum = Math.floor((s.day - 1) / 7) + 1;
+      s.missions = [
+        ...createDailyMissions(s.day, role),
+        ...createWeeklyMissions(weekNum, role),
+        ...createMonthlyMissions(cal.month, role),
+      ];
+      persist(s);
+      return s;
+    });
+  },
+
+  doRoleMissionAction: (missionId) => {
+    set((prev) => {
+      const s: SaveState = cloneState(prev);
+      const m = s.missions.find((x) => x.id === missionId);
+      if (!m || m.claimed || m.progress >= m.target) return prev;
+
+      m.progress = m.target;
+      const me = s[s.activeRole];
+      const partner = s[s.activeRole === 'suami' ? 'istri' : 'suami'];
+
+      if (missionId.includes('_suami_motor_')) {
+        modEmotions(me, { lelah: 2 });
+        modEmotions(partner, { percaya: 3, rindu: -4 });
+        bumpMission(s, (id) => id.startsWith('w_masak_suami_siaga_'));
+        s.toast = { id: ++toastSeq, text: '🏍️ Motor sudah dipanaskan & bensin aman! Siap antar-jemput & berangkat kerja. Klaim Koin Cinta!', tone: 'good' };
+      } else if (missionId.includes('_suami_galon_')) {
+        modEmotions(me, { lelah: 4 });
+        modEmotions(partner, { percaya: 4, kesal: -5 });
+        bumpMission(s, (id) => id.startsWith('w_masak_suami_siaga_'));
+        s.toast = { id: ++toastSeq, text: '💪 Galon terpasang, token listrik aman, pintu terkunci rapi! Istri senang (KESAL -5, PERCAYA +4).', tone: 'good' };
+      } else if (missionId.includes('_istri_bekal_')) {
+        modEmotions(me, { lelah: 2 });
+        modEmotions(partner, { percaya: 3, rindu: -6 });
+        s.toast = { id: ++toastSeq, text: '🍱 Sarapan hangat & kotak bekal siap! Suami makin semangat berangkat (RINDU -6, PERCAYA +3).', tone: 'good' };
+      } else if (missionId.includes('_istri_dapur_')) {
+        modEmotions(partner, { percaya: 4 });
+        s.toast = { id: ++toastSeq, text: '📒 Stok beras/gas dicek & catatan dapur rapi! Keuangan rumah terjaga (PERCAYA +4).', tone: 'good' };
+      } else if (missionId.includes('_istri_rapi_')) {
+        modEmotions(me, { lelah: 3, kesal: -5 });
+        modEmotions(partner, { kesal: -4, rindu: -4 });
+        s.toast = { id: ++toastSeq, text: '🧺 Ruang tamu rapi & jemuran terlipat wangi! Rumah terasa nyaman banget.', tone: 'good' };
+      } else {
+        s.toast = { id: ++toastSeq, text: `Tugas "${m.title}" selesai! Tekan KLAIM untuk ambil hadiah.`, tone: 'good' };
+      }
+
+      persist(s);
+      return s;
+    });
+  },
 
   claimMission: (missionId, dualClaim = false) => {
     set((prev) => {
