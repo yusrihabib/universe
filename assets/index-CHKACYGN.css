@@ -18,3 +18,9 @@
 .epilog-stat{background:#FFFBF2;border:1.8px solid #E8D5B7;border-radius:14px;padding:9px 12px;color:#3D2B1F}
 .epilog-stat small{display:block;font:700 11.5px var(--font-body);color:#7E6554}
 .epilog-stat b{font:700 15.5px var(--font-display);color:#3D2B1F}
+
+.guide-card{display:flex;flex-direction:column;max-height:min(90vh,660px);padding:18px 20px 15px;overflow:hidden}
+.guide-story,.guide-list{flex:1 1 auto;min-height:0;overflow-y:auto;padding-right:2px}
+.guide-story{display:grid;gap:8px;margin:2px 0 10px}
+.guide-story p{margin:0;background:#FFFBF2;border-left:4px solid var(--color-orange);border-radius:12px;padding:9px 12px;font:600 13.5px/1.5 var(--font-body);color:#3D2B1F;box-shadow:0 2px 6px rgba(74,52,37,.06)}
+.guide-foot{flex:none;margin-top:2px}
