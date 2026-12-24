@@ -944,20 +944,34 @@ body:has(#root .hud .panel-wrap) #root .hud .br {
 
 .v2-toast {
   position: fixed;
-  top: 66px;
-  left: 50%;
-  transform: translateX(-50%);
+  top: auto;
+  bottom: calc(94px + env(safe-area-inset-bottom, 0px));
+  left: 12px;
+  right: 76px;
+  width: fit-content;
+  max-width: min(300px, calc(100vw - 88px));
+  margin: 0 auto;
   z-index: 90;
-  max-width: min(420px, calc(100vw - 24px));
   background: var(--wood-dark);
   color: #FFFBF2;
-  border: 2px solid #F7D47A;
-  border-radius: 14px;
-  padding: 8px 13px;
-  font-size: 12.5px;
+  border: 1.5px solid #F7D47A;
+  border-radius: 12px;
+  padding: 6px 12px;
+  font-size: 12px;
+  line-height: 1.3;
   font-weight: 700;
   text-align: center;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+}
+
+.v2-toast.in-scene {
+  top: calc(64px + env(safe-area-inset-top, 0px));
+  bottom: auto;
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  max-width: min(340px, calc(100vw - 24px));
 }
 
 .v2-toast.good {

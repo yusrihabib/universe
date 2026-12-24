@@ -193,10 +193,10 @@ export default function App() {
     }
   }, [inV1Game, house.furnitureOwned]);
 
-  // Auto-dismiss toast
+  // Auto-dismiss toast quickly so it never lingers over HUD
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(clearToast, 4200);
+    const t = setTimeout(clearToast, 2200);
     return () => clearTimeout(t);
   }, [toast, clearToast]);
 
@@ -238,9 +238,14 @@ export default function App() {
 
   return (
     <div className="v2-layer">
-      {/* Toast Notification */}
+      {/* Toast Notification (tap to dismiss) */}
       {toast && (
-        <div className={`v2-toast ${toast.tone ?? 'info'}`} role="status">
+        <div
+          className={`v2-toast ${toast.tone ?? 'info'} ${activeScene ? 'in-scene' : ''}`}
+          role="status"
+          onClick={clearToast}
+          title="Ketuk untuk tutup"
+        >
           {toast.text}
         </div>
       )}
