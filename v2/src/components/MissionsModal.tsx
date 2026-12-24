@@ -185,7 +185,7 @@ export function MissionsModal() {
                       window.dispatchEvent(new CustomEvent('olu:replay-intro'));
                     }}
                   >
-                    Tonton Video Pembuka
+                    Putar Video Intro
                   </button>
                   {season1Completed && day < 105 && (
                     <button

@@ -20,7 +20,7 @@ import { NpcModal } from './components/NpcModal';
 import { Season2Modals } from './components/Season2Modals';
 import { EmotionsModal, moodDotColor } from './components/EmotionsModal';
 import { FloatingJoystick } from './components/FloatingJoystick';
-import { INTRO_SEEN_KEY, IntroCinematic } from './components/IntroCinematic';
+import { hasSeenIntro, IntroCinematic } from './components/IntroCinematic';
 import { getNextStepGuide, type GuideActionType } from './data/guidance';
 
 const PHASE_LABEL: Record<string, string> = {
@@ -36,7 +36,7 @@ export default function App() {
   const [inV1Game, setInV1Game] = useState(false);
   const [v1UiBlocking, setV1UiBlocking] = useState(false);
   const [v1PlayerNick, setV1PlayerNick] = useState('');
-  const [introOpen, setIntroOpen] = useState(false);
+  const [showIntro, setShowIntro] = useState(false);
 
   const activeRole = useGameStore((s) => s.activeRole);
   const suami = useGameStore((s) => s.suami);
@@ -204,17 +204,13 @@ export default function App() {
     return () => clearTimeout(t);
   }, [toast, clearToast]);
 
-  // Opening cinematic video: auto-plays once when entering the live 3D world + replayable anytime
+  // New 15s intro video: plays once on entering the live 3D world + replay listener
   useEffect(() => {
     if (!inV1Game) return;
-    try {
-      if (localStorage.getItem(INTRO_SEEN_KEY) !== '1') {
-        setIntroOpen(true);
-      }
-    } catch {
-      // ignore
+    if (!hasSeenIntro()) {
+      setShowIntro(true);
     }
-    const onReplay = () => setIntroOpen(true);
+    const onReplay = () => setShowIntro(true);
     window.addEventListener('olu:replay-intro', onReplay);
     return () => window.removeEventListener('olu:replay-intro', onReplay);
   }, [inV1Game]);
@@ -313,7 +309,7 @@ export default function App() {
       ? 'Mulai'
       : 'Buka';
 
-  const hudVisible = !v1UiBlocking && !activeModal && !activeScene && !introOpen;
+  const hudVisible = !v1UiBlocking && !activeModal && !activeScene && !showIntro;
 
   return (
     <div className="v2-layer">
@@ -430,13 +426,13 @@ export default function App() {
       )}
 
       {/* Story / Event Cards / Drama / After-Work Chats */}
-      {!introOpen && <StoryModal />}
+      {!showIntro && <StoryModal />}
 
       {/* Interactive Spotlight Tour / Progressive Onboarding */}
-      {!introOpen && <SpotlightTour />}
+      {!showIntro && <SpotlightTour />}
 
-      {/* Fullscreen Opening Intro Video Cinematic */}
-      <IntroCinematic open={introOpen} onFinish={() => setIntroOpen(false)} />
+      {/* Opening 15s Cinematic Intro Video */}
+      <IntroCinematic open={showIntro} onFinish={() => setShowIntro(false)} />
     </div>
   );
 }

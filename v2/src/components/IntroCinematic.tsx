@@ -1,13 +1,43 @@
 import { useEffect, useRef, useState } from 'react';
 import { Play, Volume2, VolumeX, X } from 'lucide-react';
 
-export const INTRO_SEEN_KEY = 'olu_v2_intro_seen';
+export const INTRO_SEEN_KEY = 'olu_v2_played_intro_15s';
 
-const CAPTIONS: Array<{ start: number; end: number; text: string }> = [
-  { start: 0.4, end: 7.1, text: 'Ini desa kecil tempat kita mulai.' },
-  { start: 7.8, end: 14.5, text: 'Bismillah, ini rumah kita… pintunya aja belum mau dibuka.' },
-  { start: 15.2, end: 22.0, text: 'Belum ada apa-apa. Cuma ada kita berdua.' },
+const INTRO_SRC = './assets/intro.mp4?v=20261224v12';
+const INTRO_POSTER = './assets/intro-poster.jpg?v=20261224v12';
+
+const CAPTIONS: Array<{ from: number; to: number; text: string }> = [
+  { from: 0, to: 2, text: 'Dari janji sederhana di hari akad…' },
+  { from: 2, to: 4, text: '…satu cincin, satu tujuan berdua.' },
+  { from: 4, to: 6, text: 'Selamat datang di Desa Sunnyvale.' },
+  { from: 6, to: 8, text: 'Berdua membawa koper dan harapan baru.' },
+  { from: 8, to: 10, text: 'Pintunya masih macet di rumah kontrakan ini…' },
+  { from: 10, to: 12, text: '…isinya kosong, cuma kasur dan foto nikah.' },
+  { from: 12, to: 16, text: 'Tapi dari sinilah semesta kecil kita dimulai.' },
 ];
+
+export function hasSeenIntro(): boolean {
+  try {
+    return localStorage.getItem(INTRO_SEEN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function markIntroSeen(): void {
+  try {
+    localStorage.setItem(INTRO_SEEN_KEY, '1');
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function getCaptionAt(sec: number): string {
+  for (const c of CAPTIONS) {
+    if (sec >= c.from && sec < c.to) return c.text;
+  }
+  return CAPTIONS[CAPTIONS.length - 1].text;
+}
 
 interface IntroCinematicProps {
   open: boolean;
@@ -19,28 +49,24 @@ export function IntroCinematic({ open, onFinish }: IntroCinematicProps) {
   const [muted, setMuted] = useState(false);
   const [needsTap, setNeedsTap] = useState(false);
   const [progress, setProgress] = useState(0);
-  const [currentTime, setCurrentTime] = useState(0);
+  const [caption, setCaption] = useState(CAPTIONS[0].text);
   const [closing, setClosing] = useState(false);
 
   const finish = () => {
-    if (closing) return;
+    if (!open || closing) return;
     setClosing(true);
-    try {
-      localStorage.setItem(INTRO_SEEN_KEY, '1');
-    } catch {
-      // ignore storage errors
-    }
+    markIntroSeen();
     setTimeout(() => {
       setClosing(false);
       onFinish();
-    }, 320);
+    }, 260);
   };
 
   useEffect(() => {
     if (!open) return;
     setClosing(false);
     setProgress(0);
-    setCurrentTime(0);
+    setCaption(CAPTIONS[0].text);
     setNeedsTap(false);
 
     const v = videoRef.current;
@@ -63,8 +89,6 @@ export function IntroCinematic({ open, onFinish }: IntroCinematicProps) {
   }, [open]);
 
   if (!open) return null;
-
-  const caption = CAPTIONS.find((c) => currentTime >= c.start && currentTime <= c.end)?.text ?? '';
 
   const toggleSound = () => {
     const v = videoRef.current;
@@ -97,19 +121,19 @@ export function IntroCinematic({ open, onFinish }: IntroCinematicProps) {
       className={`intro-cine ${closing ? 'closing' : ''}`}
       role="dialog"
       aria-modal="true"
-      aria-label="Video pembuka Our Little Universe"
+      aria-label="Video intro: Our Little Universe"
     >
       <video
         ref={videoRef}
         className="intro-cine-video"
-        src="./assets/intro.mp4?v=20261224v9"
-        poster="./assets/intro-poster.jpg"
+        src={INTRO_SRC}
+        poster={INTRO_POSTER}
         playsInline
-        preload="auto"
+        preload="metadata"
         onTimeUpdate={(e) => {
           const el = e.currentTarget;
-          setCurrentTime(el.currentTime);
           if (el.duration > 0) setProgress(Math.min(100, (el.currentTime / el.duration) * 100));
+          setCaption(getCaptionAt(el.currentTime));
         }}
         onEnded={finish}
         onError={finish}
@@ -133,7 +157,7 @@ export function IntroCinematic({ open, onFinish }: IntroCinematicProps) {
           type="button"
           className="intro-cine-btn skip"
           onClick={finish}
-          aria-label="Lewati video pembuka"
+          aria-label="Lewati video"
         >
           <span>Lewati</span>
           <X size={16} />
@@ -144,13 +168,13 @@ export function IntroCinematic({ open, onFinish }: IntroCinematicProps) {
       {needsTap && (
         <button type="button" className="intro-cine-play" onClick={handleManualPlay}>
           <Play size={26} fill="currentColor" />
-          <span>Putar Video Pembuka</span>
+          <span>Putar Video Intro</span>
         </button>
       )}
 
       {/* Bottom warm subtitle + slim progress bar */}
       <div className="intro-cine-bottom">
-        {caption && <p className="intro-cine-caption">{caption}</p>}
+        <p className="intro-cine-caption">{caption}</p>
         <div className="intro-cine-progress" aria-hidden="true">
           <i style={{ width: `${progress}%` }} />
         </div>
