@@ -206,3 +206,47 @@ export function openV1Panel(panel: string, data?: unknown) {
   if (!b) return;
   b.pj(panel, data);
 }
+
+/**
+ * Gently guides the live 3D canvas camera framing & world lighting during cinematic scenes
+ * without modifying or interrupting v1's Three.js renderer.
+ */
+export function applyCinematicCue(opts: {
+  zoom?: number;
+  offsetX?: number;
+  offsetY?: number;
+  clockMin?: number;
+  day?: number;
+}) {
+  const canvas = document.querySelector('#root canvas') as HTMLElement | null;
+  if (canvas) {
+    const z = opts.zoom ?? 1;
+    const x = opts.offsetX ?? 0;
+    const y = opts.offsetY ?? 0;
+    canvas.style.transition = 'transform 0.75s cubic-bezier(0.22, 1, 0.36, 1)';
+    canvas.style.transformOrigin = '50% 42%';
+    canvas.style.transform = z === 1 && !x && !y ? '' : `scale(${z}) translate(${x}px, ${y}px)`;
+  }
+  if (typeof opts.clockMin === 'number' && typeof opts.day === 'number') {
+    const b = getV1Bridge();
+    if (b && b.H.getState().screen === 'game') {
+      const targetMin = (Math.max(1, opts.day) - 1) * 1440 + Math.round(opts.clockMin);
+      const curMin = b.V.getState().clock?.min ?? 0;
+      if (targetMin > curMin) {
+        b.Y({ t: 'v2State', patch: {}, setClockMin: targetMin });
+      }
+    }
+  }
+  try {
+    window.dispatchEvent(new CustomEvent('olu:cinematic-cue', { detail: opts }));
+  } catch {
+    // ignore
+  }
+}
+
+export function clearCinematicCue() {
+  const canvas = document.querySelector('#root canvas') as HTMLElement | null;
+  if (canvas) {
+    canvas.style.transform = '';
+  }
+}

@@ -28,8 +28,8 @@ export function NpcModal() {
           <h3>
             <Users size={19} /> Warga Sunnyvale &amp; Akhir Pekan
           </h3>
-          <button className="btn sm" onClick={() => setModal(null)} aria-label="Tutup">
-            <X size={15} />
+          <button className="btn icon-close" onClick={() => setModal(null)} aria-label="Tutup">
+            <X size={18} />
           </button>
         </div>
 

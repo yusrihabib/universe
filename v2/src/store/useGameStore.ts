@@ -114,8 +114,8 @@ function makeInitialCharacter(role: Role, name: string, look: CharacterLook): Ch
 }
 
 function makeFreshState(
-  suamiName = 'Aa',
-  istriName = 'Neng',
+  suamiName = 'Arga',
+  istriName = 'Dinda',
   activeRole: Role = 'suami',
   playMode: 'solo' | 'berdua_lokal' = 'solo',
   suamiLook?: CharacterLook,
@@ -832,8 +832,8 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
   startNewGame: ({ suamiName, istriName, activeRole, playMode, suamiLook, istriLook }) => {
     const fresh = makeFreshState(
-      suamiName.trim() || 'Aa',
-      istriName.trim() || 'Neng',
+      suamiName.trim() || 'Arga',
+      istriName.trim() || 'Dinda',
       activeRole,
       playMode,
       suamiLook,
@@ -1369,6 +1369,13 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
       // Clear active scene before potential follow-ups
       s.activeScene = null;
+      if (opt.toastNote) {
+        s.toast = {
+          id: ++toastSeq,
+          text: opt.toastNote,
+          tone: opt.isMajorMemory ? 'info' : 'good',
+        };
+      }
 
       // ===== HANDLE STORY SCENES =====
       if (scene.kind === 'story') {
@@ -2681,8 +2688,8 @@ export const useGameStore = create<GameStore>((set, get) => ({
     const prev = get();
     const sameWorld = prev.worldCode === snap.code;
     const base = sameWorld ? cloneState(prev) : makeFreshState(
-      role === 'suami' ? playerNick || 'Aa' : partnerNick || 'Aa',
-      role === 'istri' ? playerNick || 'Neng' : partnerNick || 'Neng',
+      role === 'suami' ? playerNick || 'Arga' : partnerNick || 'Arga',
+      role === 'istri' ? playerNick || 'Dinda' : partnerNick || 'Dinda',
       role,
       'solo'
     );

@@ -44,8 +44,8 @@ export function CareerModal() {
           <h3>
             <Briefcase size={19} /> Karier · {char.name} ({activeRole === 'suami' ? 'Suami' : 'Istri'})
           </h3>
-          <button className="btn sm" onClick={() => setModal(null)} aria-label="Tutup">
-            <X size={15} />
+          <button className="btn icon-close" onClick={() => setModal(null)} aria-label="Tutup">
+            <X size={18} />
           </button>
         </div>
 

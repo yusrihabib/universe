@@ -155,8 +155,8 @@ export function Season2Modals() {
             <h3>
               <Sparkles size={18} /> Akhir Musim 2: Semesta Kecil Kita
             </h3>
-            <button className="btn sm" onClick={() => setModal(null)} aria-label="Tutup">
-              <X size={15} />
+            <button className="btn icon-close" onClick={() => setModal(null)} aria-label="Tutup">
+              <X size={18} />
             </button>
           </div>
           <div className="modal-body" style={{ textAlign: 'center' }}>

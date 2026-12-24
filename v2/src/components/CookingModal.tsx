@@ -89,8 +89,8 @@ export function CookingModal() {
             <UtensilsCrossed size={19} /> Dapur Sunda · 7 Resep Autentik
           </h3>
           {!storyCookRecipeId && (
-            <button className="btn sm" onClick={() => setModal(null)} aria-label="Tutup">
-              <X size={15} />
+            <button className="btn icon-close" onClick={() => setModal(null)} aria-label="Tutup">
+              <X size={18} />
             </button>
           )}
         </div>

@@ -14,38 +14,27 @@ interface TourStepDef {
 
 const STEPS: TourStepDef[] = [
   {
-    selector: '.v2-bar',
-    title: '1/5 · Profil, 4 Emosi & Panel Cerita v2',
-    desc: 'Ketuk namamu untuk Profil/Ganti Baju, pantau 4 emosi (Lelah, Kesal, Rindu, Percaya), lanjutkan naskah Bab 1–6, masak 7 resep Sunda, dan klaim Koin Cinta di sini!',
-    v1Panel: 'profile',
-    actionLabel: 'Intip Profil',
+    selector: '.v2-pill',
+    title: '1/4 · Hari, Waktu & Suasana Hati',
+    desc: 'Ketuk pil ini kapan saja untuk melihat empat suasana hati kalian dan jalan pintas aktivitas harian.',
+    actionLabel: 'Lihat Suasana Hati',
   },
   {
-    selector: '.pill.coins',
-    title: '2/5 · Uang Bersama, Dompet Pribadi & Tagihan',
-    desc: 'Kalian mulai dengan Rp1.000.000 Uang Bersama (dompet Suami & Istri terpisah). Gunakan tombol Kas untuk transfer & bayar tagihan bulanan!',
-    v1Panel: 'wallet',
-    v1PanelData: 'tagihan',
-    actionLabel: 'Lihat Dompet',
+    selector: '.v2-goal-card',
+    title: '2/4 · Tujuan Berikutnya',
+    desc: 'Satu langkah paling penting selalu tampil di sini. Ketuk tombol aksinya supaya tidak bingung harus ke mana.',
   },
   {
     selector: 'button[aria-label="HP SunnyPhone"]',
-    title: '3/5 · Tombol HP (SunnyPhone & WA Sunny)',
-    desc: 'Ketuk tombol HP ini untuk membuka WA Sunny (grup Warga Sunnyvale & chat pasangan), Shoppy, SunnyJek, dan e-wallet!',
+    title: '3/4 · HP (Pesan, Kas & Karier)',
+    desc: 'Buka HP untuk pesan warga, catatan uang bersama, tagihan bulanan, serta lamaran kerja.',
     v1Panel: 'phone',
-    actionLabel: 'Buka HP Sekarang',
+    actionLabel: 'Buka HP',
   },
   {
     selector: '.dock',
-    title: '4/5 · Menu Utama Desa (Dunia, Jurnal, Tas, Keluarga)',
-    desc: 'Gunakan dock ini untuk buka Peta Desa (Dunia), cek Misi (Jurnal), isi Tas, serta mengelola Keluarga & Rumah.',
-  },
-  {
-    selector: '.v2-furn-btn',
-    title: '5/5 · Furnitur [PILIH: BERDUA] dari Rumah Kosong',
-    desc: 'Rumahmu mulai benar-benar kosong! Kumpulkan Koin Cinta lalu ajukan furnitur di sini—setelah disepakati berdua, barangnya langsung muncul di rumah 3D!',
-    v2Modal: 'furniture',
-    actionLabel: 'Lihat Katalog',
+    title: '4/4 · Menu Utama Desa',
+    desc: 'Gunakan menu bawah untuk Dunia, Jurnal cerita & dapur, Tas, Keluarga, serta HP. Furnitur dibeli setelah kalian berdua setuju.',
   },
 ];
 

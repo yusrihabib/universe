@@ -27,43 +27,43 @@ export function FurnitureModal() {
       <div className="modal-card" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Furnitur & Desain Rumah">
         <div className="modal-head">
           <h3>
-            <Home size={19} /> Furnitur Berdua · 💛 {loveCoins} Koin Cinta
+            <Home size={18} /> Furnitur Berdua · {loveCoins} Koin Cinta
           </h3>
-          <button className="btn sm" onClick={() => setModal(null)} aria-label="Tutup">
-            <X size={15} />
+          <button className="btn icon-close" onClick={() => setModal(null)} aria-label="Tutup">
+            <X size={18} />
           </button>
         </div>
 
         <div className="modal-body">
           <div className="sub-card" style={{ background: '#FFF6E6' }}>
-            <b style={{ fontSize: 13.5 }}>Status Rumah 3D Saat Ini:</b>
-            <div style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--muted)' }}>
+            <b style={{ fontSize: 14 }}>Isi Rumah Saat Ini</b>
+            <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--muted)' }}>
               Kasur: <b>{house.bed === 'none' ? 'Belum ada' : house.bed}</b> · Foto Nikah:{' '}
               <b>{house.weddingPhoto ? 'Terpasang' : 'Belum'}</b> · Kompor:{' '}
-              <b>{house.stove ? 'Ada' : 'Belum'}</b> · Halaman Pagar:{' '}
+              <b>{house.stove ? 'Ada' : 'Belum'}</b> · Halaman:{' '}
               <b>{house.yard === 'kosong' ? 'Tanah kosong' : house.yard}</b>
             </div>
-            <small style={{ color: 'var(--terracotta)', fontWeight: 800 }}>
-              Aturan v2: Semua furnitur memakai Koin Cinta &amp; wajib [PILIH: BERDUA] agar disepakati suami-istri!
+            <small style={{ color: 'var(--terracotta)', fontWeight: 800, fontSize: 12.5 }}>
+              Furnitur dibeli setelah kalian berdua setuju.
             </small>
           </div>
 
           {pendingFurniture && pendingItem && (
             <div className="sub-card highlight">
-              <strong style={{ fontFamily: 'var(--font-display)', fontSize: 15, display: 'flex', alignItems: 'center', gap: 6 }}>
-                <Users size={16} /> Kesepakatan Furnitur ([PILIH: BERDUA])
+              <strong style={{ fontFamily: 'var(--v2-display)', fontSize: 15, display: 'flex', alignItems: 'center', gap: 6 }}>
+                <Users size={16} /> Kesepakatan Berdua
               </strong>
-              <p style={{ margin: 0, fontSize: 13.5, fontWeight: 700 }}>
-                {proposerName} mengusulkan: <b>{pendingItem.emoji} {pendingItem.name}</b> ({pendingItem.coinCost} Koin Cinta)
+              <p style={{ margin: 0, fontSize: 14, fontWeight: 700 }}>
+                {proposerName} mengusulkan <b>{pendingItem.name}</b> ({pendingItem.coinCost} Koin Cinta).
               </p>
-              <div style={{ background: '#FFFFFF', padding: '8px 10px', borderRadius: 10, fontSize: 12.5, fontWeight: 700 }}>
-                💬 {responderName}: "{pendingItem.partnerComment}"
+              <div style={{ background: '#FFFFFF', padding: '9px 11px', borderRadius: 10, fontSize: 13.5, fontWeight: 700 }}>
+                {responderName}: "{pendingItem.partnerComment}"
               </div>
-              <div style={{ display: 'flex', gap: 8 }}>
-                <button className="btn sage sm" style={{ flex: 1 }} onClick={() => respondFurnitureProposal(true)}>
-                  Sepakat &amp; Pasang di Rumah 3D!
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <button className="btn sage" style={{ flex: 1 }} onClick={() => respondFurnitureProposal(true)}>
+                  Sepakat &amp; Pasang
                 </button>
-                <button className="btn sm" onClick={() => respondFurnitureProposal(false)}>
+                <button className="btn" onClick={() => respondFurnitureProposal(false)}>
                   Pilih Lain Saja
                 </button>
               </div>
@@ -76,19 +76,20 @@ export function FurnitureModal() {
             return (
               <div key={item.id} className="sub-card">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                  <div>
-                    <b style={{ fontFamily: 'var(--font-display)', fontSize: 14.5 }}>
-                      {item.emoji} {item.name}
+                  <div style={{ minWidth: 0 }}>
+                    <b style={{ fontFamily: 'var(--v2-display)', fontSize: 14.5 }}>
+                      {item.name}
                     </b>
-                    <div style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 700 }}>{item.desc}</div>
-                    <small style={{ color: 'var(--sage)', fontWeight: 800 }}>{item.bonusText}</small>
+                    <div style={{ fontSize: 13, color: 'var(--muted)', fontWeight: 700 }}>{item.desc}</div>
+                    <small style={{ color: 'var(--sage)', fontWeight: 800, fontSize: 12 }}>{item.bonusText}</small>
                   </div>
                   <button
                     className={`btn sm ${owned ? 'sage' : 'primary'}`}
+                    style={{ flexShrink: 0 }}
                     disabled={!canBuy}
                     onClick={() => proposeFurniture(item.id, note)}
                   >
-                    {owned ? 'Terpasang ✓' : `Ajukan (${item.coinCost} 💛)`}
+                    {owned ? 'Terpasang' : `Ajukan (${item.coinCost})`}
                   </button>
                 </div>
               </div>

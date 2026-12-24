@@ -385,16 +385,16 @@ export const WEEKEND_ACTIVITIES: WeekendActivity[] = [
 
 export const ROLE_DUTY_SUMMARY: Record<Role, { label: string; badge: string; focus: string; exclusives: string }> = {
   suami: {
-    label: '👨 Peran: SUAMI',
-    badge: 'KHUSUS SUAMI',
+    label: 'Peran Suami',
+    badge: 'Tugas Suami',
     focus: 'Fokus utama: karier & nafkah, cek motor & antar-jemput, angkat galon/cek listrik & pintu, mengabari istri tepat waktu, serta bantu jaga warga.',
-    exclusives: 'Item karakter eksklusif Suami: Kemeja Dasi, Baju Koko, Peci, Topi, rambut Pendek.',
+    exclusives: 'Item karakter pilihan Suami: Kemeja Dasi, Baju Koko, Peci, Topi, rambut Pendek.',
   },
   istri: {
-    label: '👩 Peran: ISTRI',
-    badge: 'KHUSUS ISTRI',
+    label: 'Peran Istri',
+    badge: 'Tugas Istri',
     focus: 'Fokus utama: karier (sebelum punya anak), siapkan sarapan & bekal, masak 7 resep Sunda, cek stok dapur & buku kas, rapikan rumah, serta silaturahmi warga.',
-    exclusives: 'Item karakter eksklusif Istri: Hijab (Segi Empat/Pashmina/Bergo), Gaun, Tunik Batik, Sepatu Flat, Jepit Bunga, rambut Panjang/Kepang/Cepol.',
+    exclusives: 'Item karakter pilihan Istri: Hijab (Segi Empat/Pashmina/Bergo), Gaun, Tunik Batik, Sepatu Flat, Jepit Bunga, rambut Panjang/Kepang/Cepol.',
   },
 };
 

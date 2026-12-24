@@ -18,151 +18,28 @@ export const CHAPTERS_SEASON_1: ChapterMeta[] = [
 ];
 
 import { CHAPTERS_SEASON_2, buildSeason2Scene } from './chaptersSeason2';
+import { buildCinematicBab1Scene } from './cinematicBab1';
 
 export const CHAPTERS_ALL: ChapterMeta[] = [...CHAPTERS_SEASON_1, ...CHAPTERS_SEASON_2];
 
 export function fillVars(text: string, s: SaveState): string {
+  const suamiName = s.suami.name && s.suami.name !== 'Aa' ? s.suami.name : 'Arga';
+  const istriName = s.istri.name && s.istri.name !== 'Neng' ? s.istri.name : 'Dinda';
   return text
-    .replaceAll('{SUAMI}', s.suami.name)
-    .replaceAll('{ISTRI}', s.istri.name)
+    .replaceAll('{SUAMI}', suamiName)
+    .replaceAll('{ISTRI}', istriName)
     .replaceAll('{BAYI}', s.flags.BABY_NAME || 'Dedek')
     .replaceAll('{KERJA_SUAMI}', s.suami.career.companyName || 'Kantor')
     .replaceAll('{KERJA_ISTRI}', s.istri.career.companyName || 'Tempat Kerja');
 }
 
 export function buildStoryScene(sceneId: string, s: SaveState): ActiveScene | null {
+  if (sceneId === '1.1' || sceneId === '1.2' || sceneId === '1.3' || sceneId === '1.4' || sceneId === '1.5' || sceneId === '1.6') {
+    return buildCinematicBab1Scene(sceneId, s);
+  }
   const f = (t: string) => fillVars(t, s);
 
   switch (sceneId) {
-    // ================= BAB 1 =================
-    case '1.1':
-      return {
-        id: '1.1',
-        kind: 'story',
-        chapter: 1,
-        title: 'Bab 1 · Depan Rumah',
-        subtitle: 'Hari 1, 07.00 · Rumah kontrakan kosong',
-        chooser: 'suami',
-        lines: [
-          { speaker: 'Narasi', text: 'Rumah kosong. Dua koper, satu kardus. Kunci macet.', tone: 'narasi' },
-          { speaker: s.suami.name, text: f('Bismillah. Ini rumah kita, {ISTRI}.') },
-          { speaker: s.istri.name, text: 'Rumah kontrakan, A.' },
-          { speaker: s.suami.name, text: 'Kontrakan juga rumah.' },
-          { speaker: s.istri.name, text: 'Pintunya aja belum mau dibuka.' },
-        ],
-        choices: [
-          { id: '1', label: 'Dobrak pelan', sub: 'Gagang pintu copot · LELAH suami +5, RINDU istri -5' },
-          { id: '2', label: 'Minta istri mencoba', sub: 'Langsung terbuka · PERCAYA istri +3' },
-          { id: '3', label: 'Panggil tetangga', sub: 'Pak Darto datang membawa oli · Hubungan Pak Darto +5' },
-        ],
-      };
-
-    case '1.2':
-      return {
-        id: '1.2',
-        kind: 'story',
-        chapter: 1,
-        title: 'Bab 1 · Menghitung Amplop',
-        subtitle: 'Hari 1, 10.00 · Lantai ruang tamu kosong',
-        chooser: 'suami',
-        lines: [
-          { speaker: 'Narasi', text: 'Duduk di lantai kosong, amplop kondangan berserakan. Total amplop tamu +Rp300.000!', tone: 'narasi' },
-          { speaker: s.istri.name, text: 'Lima puluh... dua puluh... A, ini kosong.' },
-          { speaker: s.suami.name, text: 'Dari siapa?' },
-          { speaker: s.istri.name, text: 'Nggak ada namanya. Cuma ditulis "Samawa ya".' },
-          { speaker: s.suami.name, text: 'Doanya yang mahal, Neng.' },
-          { speaker: 'Narasi', text: f('{SUAMI} menemukan satu amplop dari Mamah. Isinya Rp100.000.'), tone: 'narasi' },
-        ],
-        choices: [
-          { id: '1', label: '"Ini dari Mamah, seratus ribu. Masukin aja."', sub: 'PERCAYA istri +5 · Semua uang masuk kas bersama' },
-          { id: '2', label: 'Simpan diam-diam di saku jaket', sub: 'UANG kas berkurang Rp100.000 · Menyimpan RAHASIA_AMPLOP' },
-        ],
-      };
-
-    case '1.3':
-      return {
-        id: '1.3',
-        kind: 'story',
-        chapter: 1,
-        title: 'Bab 1 · Beli Kasur Pertama',
-        subtitle: 'Hari 1, 13.00 · Kesepakatan Berdua',
-        chooser: 'berdua',
-        lines: [
-          { speaker: s.istri.name, text: 'Malam ini kita tidur di mana?' },
-          { speaker: s.suami.name, text: 'Di atas cinta.' },
-          { speaker: s.istri.name, text: 'Cinta mah nggak ada busanya, A.' },
-        ],
-        choices: [
-          { id: '1', label: 'Kasur lipat (Rp150.000)', sub: 'Hemat, tapi LELAH keduanya +5 tiap pagi sampai diganti', cost: 150000 },
-          { id: '2', label: 'Springbed bekas Raka (Rp300.000)', sub: '(*) Pilihan tengah · Kadang bunyi "ngiiik"', isDefault: true, cost: 300000 },
-          { id: '3', label: 'Springbed baru (Rp450.000)', sub: 'Nyaman banget · LELAH keduanya -10', cost: 450000 },
-        ],
-      };
-
-    case '1.4':
-      return {
-        id: '1.4',
-        kind: 'story',
-        chapter: 1,
-        title: 'Bab 1 · Bingkai Foto Nikah',
-        subtitle: 'Hari 1, 16.00 · Kunjungan Bu Sari',
-        chooser: 'suami',
-        lines: [
-          { speaker: 'Narasi', text: 'Bu Sari datang dari rumah sebelah membawa bingkai foto bekas yang masih bagus. Gratis.', tone: 'narasi' },
-          { speaker: 'Bu Sari', text: 'Punten. Rumah tanpa foto mah kayak kosan.' },
-          { speaker: s.istri.name, text: 'Hatur nuhun, Bu. A, miring itu.' },
-          { speaker: s.suami.name, text: 'Udah lurus.' },
-          { speaker: s.istri.name, text: 'Miring.' },
-          { speaker: 'Bu Sari', text: 'Bilang iya aja, A. 30 tahun nikah, rahasia Ibu mah itu.', tone: 'bisik' },
-        ],
-        choices: [
-          { id: '1', label: '"Iya, miring." (Luruskan sedikit sambil senyum)', sub: 'KESAL istri -5 · Bu Sari mengacungkan jempol' },
-          { id: '2', label: 'Ambil penggaris. Ternyata memang lurus.', sub: 'KESAL istri +5 · Menang argumen, kalah suasana' },
-        ],
-      };
-
-    case '1.5':
-      return {
-        id: '1.5',
-        kind: 'story',
-        chapter: 1,
-        title: 'Bab 1 · Malam Pertama di Rumah',
-        subtitle: 'Hari 1, 21.00 · Ngobrol di kasur',
-        chooser: 'suami',
-        lines: [
-          { speaker: s.istri.name, text: 'A, uang segitu cukup sampai gajian?' },
-          { speaker: s.suami.name, text: 'Kita belum punya gaji, Neng.' },
-          { speaker: s.istri.name, text: 'Nah, itu maksud Neng.' },
-        ],
-        choices: [
-          { id: '1', label: '"Aa juga takut. Kita hitung bareng, yuk."', sub: 'PERCAYA istri +5 · Membuka menu Buku Kas' },
-          { id: '2', label: '"Tenang, ada Aa."', sub: 'RINDU istri -5 · Akan diingat nanti di Bab 3' },
-          { id: '3', label: 'Pura-pura tidur.', sub: 'KESAL istri +5' },
-        ],
-      };
-
-    case '1.6':
-      return {
-        id: '1.6',
-        kind: 'story',
-        chapter: 1,
-        title: 'Bab 1 · Grup WA Warga Sunnyvale',
-        subtitle: 'Hari 2, 08.00 · Notifikasi HP berbunyi ramai',
-        chooser: 'istri',
-        lines: [
-          { speaker: 'Pak Budi (WA)', text: 'Wilujeng sumping warga baru 🙏', tone: 'wa' },
-          { speaker: 'Bu Sari (WA)', text: 'Kalau butuh apa-apa ketuk aja ya, Neng, Aa', tone: 'wa' },
-          { speaker: 'Bu Mimin (WA)', text: 'Pengantin baru ya? Semalem lampunya nyala sampe jam 1 😁', tone: 'wa' },
-          { speaker: 'Bu Ratna (WA)', text: 'Bu Mimin... 🤦‍♀️', tone: 'wa' },
-          { speaker: 'Raka (WA)', text: 'Selamat datang bro, siap-siap aja grupnya rame', tone: 'wa' },
-        ],
-        choices: [
-          { id: '1', label: 'Balas sopan & ramah di grup', sub: 'Hubungan semua warga +5 · Info lowongan Kafe Maya terbuka' },
-          { id: '2', label: 'Kirim stiker malu', sub: 'Hubungan Bu Mimin +5' },
-          { id: '3', label: 'Bisukan grup WA', sub: 'Grup hening, tapi info lowongan Kafe Maya terlewat' },
-        ],
-      };
-
     // ================= BAB 2 =================
     case '2.1':
       return {

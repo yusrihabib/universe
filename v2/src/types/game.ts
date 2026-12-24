@@ -205,6 +205,62 @@ export interface MailboxItem {
   collected: boolean;
 }
 
+export type CharacterAnim =
+  | 'idle'
+  | 'wave'
+  | 'laugh'
+  | 'shy'
+  | 'think'
+  | 'tired'
+  | 'hug'
+  | 'surprised'
+  | 'nod'
+  | 'sleep';
+
+export type SceneSpeakerKey =
+  | 'suami'
+  | 'istri'
+  | 'bu_sari'
+  | 'pak_darto'
+  | 'pak_budi'
+  | 'bu_mimin'
+  | 'bu_ratna'
+  | 'raka'
+  | 'narasi';
+
+export interface SceneCameraShot {
+  target: 'wide' | 'suami' | 'istri' | 'bu_sari' | 'door' | 'bed' | 'wall';
+  zoom?: number;
+  offsetX?: number;
+  offsetY?: number;
+}
+
+export interface SceneCastPose {
+  role: 'suami' | 'istri' | 'bu_sari' | 'pak_darto';
+  x: number;
+  z: number;
+  face?: number;
+  anim?: CharacterAnim;
+}
+
+export interface SceneLine {
+  speaker: string;
+  speakerKey?: SceneSpeakerKey;
+  text: string;
+  tone?: 'narasi' | 'wa' | 'bisik' | 'normal';
+  anim?: CharacterAnim;
+  camera?: SceneCameraShot;
+}
+
+export interface SceneCinematicMeta {
+  location: string;
+  clockMin: number; // absolute or time-of-day minutes (0..1439 or day offset)
+  cast: SceneCastPose[];
+  initialCamera: SceneCameraShot;
+  isMajorChoice?: boolean;
+  majorWaitHours?: number;
+}
+
 export interface ChoiceOption {
   id: string;
   label: string;
@@ -213,6 +269,9 @@ export interface ChoiceOption {
   cost?: number;
   minMoney?: number;
   disabledReason?: string;
+  reactions?: SceneLine[];
+  toastNote?: string;
+  isMajorMemory?: boolean;
 }
 
 export interface ActiveScene {
@@ -223,11 +282,12 @@ export interface ActiveScene {
   subtitle?: string;
   chooser: 'suami' | 'istri' | 'berdua';
   timedSeconds?: number;
-  lines: Array<{ speaker: string; text: string; tone?: 'narasi' | 'wa' | 'bisik' | 'normal' }>;
+  lines: SceneLine[];
   hint?: string;
   choices: ChoiceOption[];
   cardId?: string;
   isDrama?: boolean;
+  cinematic?: SceneCinematicMeta;
 }
 
 export interface PendingFurnitureProposal {
@@ -247,6 +307,7 @@ export type ActiveModal =
   | 'npcs'
   | 'mailbox'
   | 'settings'
+  | 'emotions'
   | 'season1_end'
   | 'baby_name'
   | 'birth_bag'

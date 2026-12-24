@@ -75,7 +75,7 @@ export function getNextStepGuide(s: SaveState): NextStepGuide {
   // 4. Day 1 onboarding story scenes (1.1 -> 1.5)
   if (s.day === 1 && !s.completedSceneIds.includes('1.5')) {
     return {
-      shortLabel: 'Lanjut Adegan Hari 1',
+      shortLabel: 'Lanjut Cerita H1',
       title: 'Bab 1: Kunci Rumah Pertama',
       detail: 'Ikuti adegan awal dulu (buka pintu, amplop, pilih kasur, foto nikah, & hitung anggaran) agar rumah mulai terasa hidup.',
       ctaLabel: 'Lanjut Cerita',

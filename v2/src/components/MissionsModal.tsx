@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, BookOpen, CheckCircle2, FastForward, Sparkles, Target, X } from 'lucide-react';
+import { ArrowRight, BookOpen, CheckCircle2, ChefHat, FastForward, Sparkles, Target, X } from 'lucide-react';
 import { formatRp, useGameStore } from '../store/useGameStore';
 import { CHAPTERS_ALL } from '../data/chapters';
 import { ROLE_DUTY_SUMMARY } from '../data/dailyContent';
@@ -77,34 +77,34 @@ export function MissionsModal() {
 
   return (
     <div className="modal-backdrop" onClick={() => setModal(null)}>
-      <div className="modal-card" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Jurnal Misi & Klaim">
+      <div className="modal-card" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Jurnal Misi & Cerita">
         <div className="modal-head">
           <h3>
-            <BookOpen size={19} /> Misi {activeRole === 'istri' ? 'Istri' : 'Suami'} · 💛 {loveCoins} Koin
+            <BookOpen size={18} /> Jurnal · {loveCoins} Koin Cinta
           </h3>
-          <button className="btn sm" onClick={() => setModal(null)} aria-label="Tutup">
-            <X size={15} />
+          <button className="btn icon-close" onClick={() => setModal(null)} aria-label="Tutup">
+            <X size={18} />
           </button>
         </div>
 
         <div className="modal-body">
-          {/* Guided Next-Step Focus Banner — Always tells player EXACTLY what to do next! */}
+          {/* Guided Next-Step Focus Banner */}
           <div
             className="sub-card"
             style={{
               background: guideBg,
               borderColor: guideBorder,
               borderWidth: 2,
-              gap: 6,
+              gap: 8,
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <Target size={15} color={guideBorder} />
-              <strong style={{ fontFamily: 'var(--v2-display)', fontSize: 13.5, color: 'var(--wood-dark)' }}>
+              <Target size={16} color={guideBorder} />
+              <strong style={{ fontFamily: 'var(--v2-display)', fontSize: 14, color: 'var(--wood-dark)' }}>
                 Fokus Sekarang: {guide.title}
               </strong>
             </div>
-            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', lineHeight: 1.4 }}>{guide.detail}</div>
+            <div style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--muted)', lineHeight: 1.4 }}>{guide.detail}</div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
               <button
                 className={`btn sm ${guide.tone === 'story' ? 'sage' : guide.tone === 'reward' ? 'gold' : 'primary'}`}
@@ -113,7 +113,10 @@ export function MissionsModal() {
                   else runAction(guide.action);
                 }}
               >
-                <ArrowRight size={13} /> {guide.ctaLabel}
+                <ArrowRight size={14} /> {guide.ctaLabel}
+              </button>
+              <button className="btn sm" onClick={() => setModal('cooking')}>
+                <ChefHat size={14} /> Dapur
               </button>
               {nextStoryDay && day < 280 && (
                 <button
@@ -123,12 +126,12 @@ export function MissionsModal() {
                     skipToNextStoryDay();
                   }}
                 >
-                  <FastForward size={12} /> Lompat ke Cerita H{nextStoryDay}
+                  <FastForward size={13} /> Cerita H{nextStoryDay}
                 </button>
               )}
             </div>
-            <small style={{ fontSize: 10.5, fontWeight: 700, color: 'var(--muted)' }}>
-              💡 Ikuti <b>Cerita (Bab 1–12)</b> agar alur rumah tangga maju dari Musim 1 sampai Musim 2. Misi Harian bersifat tambahan untuk Koin Cinta.
+            <small style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)' }}>
+              Ikuti <b>Cerita (Bab 1–12)</b> agar alur rumah tangga maju. Misi Harian menambah Koin Cinta.
             </small>
           </div>
 
@@ -278,7 +281,7 @@ export function MissionsModal() {
                 const ready = m.progress >= m.target && !m.claimed;
                 const direct = getMissionDirectAction(m);
                 const badgeText =
-                  m.roleOnly === 'suami' ? 'KHUSUS SUAMI' : m.roleOnly === 'istri' ? 'KHUSUS ISTRI' : 'BERDUA';
+                  m.roleOnly === 'suami' ? 'Tugas Suami' : m.roleOnly === 'istri' ? 'Tugas Istri' : 'Berdua';
                 const badgeBg =
                   m.roleOnly === 'suami' ? '#3D5068' : m.roleOnly === 'istri' ? '#DF7A84' : '#6C9A5E';
                 return (

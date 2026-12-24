@@ -89,37 +89,36 @@ export function SunnyPhone() {
               <small>
                 {tab === 'wa' && waChannel === 'warga'
                   ? 'Bu Sari, Pak Budi, Nina, Raka, Bu Mimin, +4'
-                  : 'SunnyPhone v2'}
+                  : 'SunnyPhone'}
               </small>
             </div>
             <div style={{ display: 'flex', gap: 6 }}>
               {tab === 'wa' && (
                 <button
-                  className="btn sm"
-                  style={{ minHeight: 30, padding: '4px 8px' }}
+                  className="btn icon-close"
                   onClick={toggleWaMute}
                   title={waMuted ? 'Bunyikan Grup' : 'Bisukan Grup'}
+                  aria-label={waMuted ? 'Bunyikan Grup' : 'Bisukan Grup'}
                 >
-                  {waMuted ? <BellOff size={14} /> : <Bell size={14} />}
+                  {waMuted ? <BellOff size={16} /> : <Bell size={16} />}
                 </button>
               )}
               <button
-                className="btn sm"
-                style={{ minHeight: 30, padding: '4px 8px' }}
+                className="btn icon-close"
                 onClick={() => setModal(null)}
                 aria-label="Tutup HP"
               >
-                <X size={15} />
+                <X size={18} />
               </button>
             </div>
           </div>
 
-          {/* Phone App Switcher Bar */}
+          {/* Phone App Switcher Bar (includes Kas & Karier inside HP) */}
           <div
             style={{
               flex: 'none',
               display: 'grid',
-              gridTemplateColumns: 'repeat(4, 1fr)',
+              gridTemplateColumns: 'repeat(3, 1fr)',
               gap: 4,
               padding: '6px 8px',
               background: '#EFE7DC',
@@ -127,18 +126,24 @@ export function SunnyPhone() {
             }}
           >
             <button className={`tab-btn ${tab === 'wa' ? 'active' : ''}`} onClick={() => setTab('wa')}>
-              WA
+              Pesan
+            </button>
+            <button className="tab-btn" onClick={() => setModal('budget')}>
+              Kas
+            </button>
+            <button className="tab-btn" onClick={() => setModal('career')}>
+              Karier
             </button>
             <button className={`tab-btn ${tab === 'slip' ? 'active' : ''}`} onClick={() => setTab('slip')}>
-              <Receipt size={12} style={{ display: 'inline', marginRight: 3 }} />
+              <Receipt size={13} style={{ display: 'inline', marginRight: 3 }} />
               Slip
             </button>
             <button className={`tab-btn ${tab === 'mail' ? 'active' : ''}`} onClick={() => setTab('mail')}>
-              <Mail size={12} style={{ display: 'inline', marginRight: 3 }} />
+              <Mail size={13} style={{ display: 'inline', marginRight: 3 }} />
               Surat{uncollectedMail > 0 ? ` (${uncollectedMail})` : ''}
             </button>
             <button className={`tab-btn ${tab === 'radio' ? 'active' : ''}`} onClick={() => setTab('radio')}>
-              <Music size={12} style={{ display: 'inline', marginRight: 3 }} />
+              <Music size={13} style={{ display: 'inline', marginRight: 3 }} />
               Radio
             </button>
           </div>
@@ -173,7 +178,7 @@ export function SunnyPhone() {
                   className={`btn sm ${waChannel === 'japri' ? 'primary' : ''}`}
                   onClick={() => setWaChannel('japri')}
                 >
-                  Japri NPC
+                  Pesan Pribadi
                 </button>
                 {waChannel === 'japri' && (
                   <select
