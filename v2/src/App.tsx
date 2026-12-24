@@ -308,9 +308,18 @@ export default function App() {
             </div>
             <div className="modal-body" style={{ textAlign: 'center' }}>
               <h2 style={{ fontFamily: 'var(--v2-display)', margin: '4px 0', fontSize: 20 }}>
-                Rumah Terasa Milik Berdua
+                {flags.MUSIM1_ENDING === 'A'
+                  ? 'Akhir A · Hangat & Kompak'
+                  : flags.MUSIM1_ENDING === 'C'
+                  ? 'Akhir C · Mulai Lagi Lebih Terbuka'
+                  : 'Akhir B · Sederhana tapi Aman'}
               </h2>
               <p style={{ margin: 0, fontSize: 14, lineHeight: 1.5, color: 'var(--muted)', fontWeight: 700 }}>
+                {flags.MUSIM1_ENDING === 'A'
+                  ? 'Kepercayaan kalian kuat dan penuh keterbukaan. '
+                  : flags.MUSIM1_ENDING === 'C'
+                  ? 'Kalian sepakat duduk bareng, saling memaafkan, dan memulai lebih jujur. '
+                  : 'Pelan-pelan tapi pasti, rumah kecil ini terasa hangat dan aman. '}
                 Mamah sudah pulang meninggalkan <b>Cobek Warisan</b>. Kalian resmi menamatkan <b>Musim 1 ({chapterMeta.title})</b>! Semua pilihan tersimpan untuk Musim 2 (Bab 7–12).
               </p>
               <div className="sub-card" style={{ textAlign: 'left', fontSize: 13.5, fontWeight: 700, color: 'var(--muted)' }}>

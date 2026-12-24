@@ -127,6 +127,9 @@ export function StoryModal() {
     if (stage === 'dialogue') {
       if (lineIdx + 1 < scene.lines.length) {
         setLineIdx((i) => i + 1);
+      } else if (scene.choices.length === 0) {
+        clearCinematicCue();
+        chooseSceneOption('1');
       } else {
         setStage('choices');
       }
@@ -209,7 +212,14 @@ export function StoryModal() {
             <button
               type="button"
               className="cine-chip-btn"
-              onClick={() => setStage('choices')}
+              onClick={() => {
+                if (scene.choices.length === 0) {
+                  clearCinematicCue();
+                  chooseSceneOption('1');
+                } else {
+                  setStage('choices');
+                }
+              }}
               aria-label="Lewati dialog"
             >
               <FastForward size={16} />
@@ -276,7 +286,8 @@ export function StoryModal() {
                 {activeLine.text}
               </p>
               <span className="cine-next-hint">
-                {stage === 'reaction' && pendingOpt && reactionIdx + 1 >= (pendingOpt.reactions?.length ?? 0)
+                {(stage === 'reaction' && pendingOpt && reactionIdx + 1 >= (pendingOpt.reactions?.length ?? 0)) ||
+                (stage === 'dialogue' && scene.choices.length === 0 && lineIdx + 1 >= scene.lines.length)
                   ? 'Ketuk untuk selesai'
                   : 'Ketuk untuk lanjut'}
                 <ChevronRight size={14} />
@@ -285,7 +296,7 @@ export function StoryModal() {
           </button>
         )}
 
-        {(stage === 'choices' || stage === 'berdua_p2' || stage === 'berdua_discuss') && (
+        {(stage === 'choices' || stage === 'berdua_p2' || stage === 'berdua_discuss') && scene.choices.length > 0 && (
           <div className="cine-choices-wrap">
             {showRoleCue && (
               <div className="cine-choice-head">

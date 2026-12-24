@@ -298,14 +298,14 @@ export function buildCinematicBab1Scene(sceneId: string, s: SaveState): ActiveSc
           {
             speaker: 'Bu Sari',
             speakerKey: 'bu_sari',
-            text: 'Punten. Rumah tanpa foto mah kayak kosan.',
+            text: 'Punten. (Permisi.) Rumah tanpa foto mah kayak kosan.',
             anim: 'laugh',
             camera: { target: 'bu_sari', zoom: 1.22 },
           },
           {
             speaker: istri,
             speakerKey: 'istri',
-            text: 'Hatur nuhun, Bu. A, miring itu.',
+            text: 'Hatur nuhun, Bu. (Terima kasih, Bu.) A, miring itu.',
             anim: 'think',
             camera: { target: 'istri', zoom: 1.22, offsetX: 10 },
           },
@@ -442,7 +442,7 @@ export function buildCinematicBab1Scene(sceneId: string, s: SaveState): ActiveSc
           initialCamera: { target: 'istri', zoom: 1.18, offsetY: -4 },
         },
         lines: [
-          { speaker: 'Pak Budi', speakerKey: 'pak_budi', text: 'Wilujeng sumping warga baru 🙏', tone: 'wa' },
+          { speaker: 'Pak Budi', speakerKey: 'pak_budi', text: 'Wilujeng sumping warga baru 🙏 (Selamat datang warga baru.)', tone: 'wa' },
           { speaker: 'Bu Sari', speakerKey: 'bu_sari', text: 'Kalau butuh apa-apa ketuk aja ya, Neng, Aa', tone: 'wa' },
           { speaker: 'Bu Mimin', speakerKey: 'bu_mimin', text: 'Pengantin baru ya? Semalem lampunya nyala sampe jam 1 😁', tone: 'wa' },
           { speaker: 'Bu Ratna', speakerKey: 'bu_ratna', text: 'Bu Mimin... 🤦‍♀️', tone: 'wa' },

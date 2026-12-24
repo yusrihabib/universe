@@ -19,6 +19,7 @@ export const CHAPTERS_SEASON_1: ChapterMeta[] = [
 
 import { CHAPTERS_SEASON_2, buildSeason2Scene } from './chaptersSeason2';
 import { buildCinematicBab1Scene } from './cinematicBab1';
+import { buildBridgeScene } from './bridgeScenes';
 
 export const CHAPTERS_ALL: ChapterMeta[] = [...CHAPTERS_SEASON_1, ...CHAPTERS_SEASON_2];
 
@@ -36,6 +37,9 @@ export function fillVars(text: string, s: SaveState): string {
 export function buildStoryScene(sceneId: string, s: SaveState): ActiveScene | null {
   if (sceneId === '1.1' || sceneId === '1.2' || sceneId === '1.3' || sceneId === '1.4' || sceneId === '1.5' || sceneId === '1.6') {
     return buildCinematicBab1Scene(sceneId, s);
+  }
+  if (['J1', 'J2', 'J3', 'J4', 'J5', 'J6', 'J7', 'C1', 'C2'].includes(sceneId)) {
+    return buildBridgeScene(sceneId, s);
   }
   const f = (t: string) => fillVars(t, s);
 
@@ -70,8 +74,8 @@ export function buildStoryScene(sceneId: string, s: SaveState): ActiveScene | nu
         subtitle: 'Hari 4, 19.00 · Dering telepon dari Mamah',
         chooser: 'istri',
         lines: [
-          { speaker: 'Mamah (Telepon)', text: 'Geus gawé can?' },
-          { speaker: s.suami.name, text: 'Nuju diusahakeun, Mah.' },
+          { speaker: 'Mamah (Telepon)', text: 'Geus gawé can? (Sudah kerja belum?)' },
+          { speaker: s.suami.name, text: 'Nuju diusahakeun, Mah. (Sedang diusahakan, Mah.)' },
           { speaker: 'Mamah (Telepon)', text: 'Si Asep anak Bu Euis mah udah jadi supervisor.' },
           { speaker: 'Narasi', text: f('{ISTRI} mendengar percakapan itu dari arah dapur.'), tone: 'narasi' },
         ],
@@ -197,7 +201,9 @@ export function buildStoryScene(sceneId: string, s: SaveState): ActiveScene | nu
       };
 
     case '3.2': {
-      const stoveCost = s.flags.DISKON_KOMPOR ? 425000 : 450000;
+      const fullCost = s.flags.DISKON_KOMPOR ? 425000 : 450000;
+      const suamiName = s.suami.name && s.suami.name !== 'Aa' ? s.suami.name : 'Arga';
+      const istriName = s.istri.name && s.istri.name !== 'Neng' ? s.istri.name : 'Dinda';
       return {
         id: '3.2',
         kind: 'story',
@@ -206,19 +212,52 @@ export function buildStoryScene(sceneId: string, s: SaveState): ActiveScene | nu
         subtitle: 'Hari 27, 09.00 · Toko Bu Ratna',
         chooser: 'berdua',
         lines: [
-          { speaker: 'Bu Ratna', text: 'Kompor, selang, sama gasnya 350 ribu. Tambah panci, wajan, sama cobek 100 ribu.' },
-          { speaker: s.istri.name, text: 'Bisa kurang, Bu?' },
-          { speaker: 'Bu Ratna', text: 'Bisa. Kurang gasnya.' },
+          { speaker: 'Bu Ratna', speakerKey: 'bu_ratna', text: 'Kompor, selang, sama gasnya 350 ribu. Tambah panci, wajan, sama cobek 100 ribu.' },
+          { speaker: istriName, speakerKey: 'istri', text: 'Bisa kurang, Bu?' },
+          { speaker: 'Bu Ratna', speakerKey: 'bu_ratna', text: 'Bisa. Kurang gasnya.' },
           {
             speaker: 'Narasi',
+            speakerKey: 'narasi',
             text: s.flags.DISKON_KOMPOR
-              ? 'Karena kemarin bikin daftar belanja rapi, Bu Ratna kasih diskon Rp25.000! Total Rp425.000. Dapur terbuka & biaya makan turun jadi Rp15.000/hari!'
-              : 'Total Rp450.000. Dapur rumah akhirnya terbuka & biaya makan turun dari Rp25.000 jadi Rp15.000/hari!',
+              ? 'Karena kemarin bikin daftar belanja rapi, Bu Ratna kasih diskon Rp25.000 untuk paket lengkap!'
+              : 'Dapur rumah akhirnya terbuka & biaya makan turun dari Rp25.000 jadi Rp15.000/hari.',
             tone: 'narasi',
           },
         ],
         choices: [
-          { id: '1', label: `Beli Kompor & Dapur Lengkap (Rp${stoveCost.toLocaleString('id-ID')})`, sub: '(*) Dapur 3D terbuka & langsung masak perdana Sayur Asem!', isDefault: true },
+          {
+            id: '1',
+            label: 'Paket kompor + panci & cobek lengkap',
+            cost: fullCost,
+            isDefault: true,
+            reactions: [
+              { speaker: 'Bu Ratna', speakerKey: 'bu_ratna', text: 'Nah, ini baru siap buka warung kecil di rumah.' },
+              { speaker: suamiName, speakerKey: 'suami', text: 'Siap, Bu. Malam ini langsung masak Sayur Asem!' },
+            ],
+            toastNote: 'Dapur lengkap terbuka! Biaya makan turun jadi Rp15.000/hari.',
+          },
+          {
+            id: '2',
+            label: 'Beli kompor dulu, panci & cobek menyusul',
+            cost: 350000,
+            reactions: [
+              { speaker: istriName, speakerKey: 'istri', text: 'Hemat seratus ribu dulu, nanti kita cicil belinya pelan-pelan.' },
+              { speaker: 'Bu Ratna', speakerKey: 'bu_ratna', text: 'Pinter ngatur uang. Ibu titip panci pinjaman buat malam ini ya.' },
+            ],
+            toastNote: 'Lebih hemat Rp100.000! Dapur tetap terbuka untuk masak.',
+          },
+          ...(s.money < 350000
+            ? [
+                {
+                  id: '3',
+                  label: 'Pakai dulu tabungan dompet / cicil ke Bu Ratna',
+                  reactions: [
+                    { speaker: 'Bu Ratna', speakerKey: 'bu_ratna' as const, text: 'Nggak apa-apa, bayar seadanya dulu. Namanya juga baru mulai berumah tangga.' },
+                  ],
+                  toastNote: 'Bu Ratna membantu! Dapur tetap terbuka tanpa macet.',
+                },
+              ]
+            : []),
         ],
       };
     }
@@ -242,7 +281,9 @@ export function buildStoryScene(sceneId: string, s: SaveState): ActiveScene | nu
         ],
       };
 
-    case '3.4':
+    case '3.4': {
+      const suamiName = s.suami.name && s.suami.name !== 'Aa' ? s.suami.name : 'Arga';
+      const istriName = s.istri.name && s.istri.name !== 'Neng' ? s.istri.name : 'Dinda';
       return {
         id: '3.4',
         kind: 'story',
@@ -251,15 +292,46 @@ export function buildStoryScene(sceneId: string, s: SaveState): ActiveScene | nu
         subtitle: 'Hari 29 · Tagihan & Kewajiban Bulanan Pertama',
         chooser: 'berdua',
         lines: [
-          { speaker: 'Narasi', text: 'Arisan & kiriman orang tua (-Rp250.000) · Kondangan sepupu (-Rp100.000) · Listrik, air & iuran (-Rp125.000). Total keluar: Rp475.000.', tone: 'narasi' },
-          { speaker: s.istri.name, text: 'Kondangan seratus?' },
-          { speaker: s.suami.name, text: 'Dia ngasih kita seratus.' },
-          { speaker: s.istri.name, text: 'Jadi nikahan itu arisan, ya?' },
+          { speaker: 'Narasi', speakerKey: 'narasi', text: 'Arisan & kiriman orang tua (Rp250.000) · Kondangan sepupu (Rp100.000) · Listrik, air & iuran (Rp125.000). Total: Rp475.000.', tone: 'narasi' },
+          { speaker: istriName, speakerKey: 'istri', text: 'Kondangan seratus?' },
+          { speaker: suamiName, speakerKey: 'suami', text: 'Dia ngasih kita seratus.' },
+          { speaker: istriName, speakerKey: 'istri', text: 'Jadi nikahan itu arisan, ya?' },
         ],
         choices: [
-          { id: '1', label: 'Lunasi semuanya dengan ikhlas (-Rp475.000)', sub: '(*) Tagihan bulan ini resmi lunas!', isDefault: true },
+          {
+            id: '1',
+            label: 'Lunasi semua sekarang biar lega',
+            cost: 475000,
+            isDefault: true,
+            reactions: [
+              { speaker: suamiName, speakerKey: 'suami', text: 'Lunas semua, bulan ini tidur nyenyak tanpa kepikiran tagihan.' },
+            ],
+            toastNote: 'Semua tagihan & kewajiban bulan ini resmi lunas!',
+          },
+          {
+            id: '2',
+            label: 'Bayar tagihan wajib & kondangan dulu, arisan dihitung ulang',
+            cost: 225000,
+            reactions: [
+              { speaker: istriName, speakerKey: 'istri', text: 'Listrik dan kondangan aman dulu, sisanya kita rapikan biar uang makan nggak mepet.' },
+            ],
+            toastNote: 'Tagihan wajib lunas! Kas makan bulan ini lebih aman.',
+          },
+          ...(s.money < 225000
+            ? [
+                {
+                  id: '3',
+                  label: 'Pakai sisa saldo & atur ulang dari dompet masing-masing',
+                  reactions: [
+                    { speaker: istriName, speakerKey: 'istri' as const, text: 'Nanti kita transfer gaji ke Uang Bersama biar bulan depan lebih rapi ya, A.' },
+                  ],
+                  toastNote: 'Tagihan ditangani sementara tanpa mengunci cerita!',
+                },
+              ]
+            : []),
         ],
       };
+    }
 
     case '3.5': {
       const lines: ActiveScene['lines'] = [
@@ -307,6 +379,18 @@ export function buildStoryScene(sceneId: string, s: SaveState): ActiveScene | nu
           { id: '1', label: 'Pesan nasi kotak lengkap (Rp150.000)', sub: 'UANG -150.000 · Hubungan semua warga +10', cost: 150000 },
           { id: '2', label: 'Masak Nasi Liwet sendiri (Rp75.000)', sub: '(*) UANG -75.000, LELAH +10 · Buka mini-game Nasi Liwet!', isDefault: true, cost: 75000 },
           { id: '3', label: 'Sajikan teh hangat dan gorengan (Rp40.000)', sub: 'UANG -40.000 · Hubungan warga +5', cost: 40000 },
+          ...(s.money < 40000
+            ? [
+                {
+                  id: '4',
+                  label: 'Potluck sederhana dibantu tetangga',
+                  reactions: [
+                    { speaker: 'Bu Sari', speakerKey: 'bu_sari' as const, text: 'Nggak usah sungkan, Ibu bawain pisang rebus buat nemenin teh!' },
+                  ],
+                  toastNote: 'Tetangga membantu! Syukuran tetap hangat tanpa biaya.',
+                },
+              ]
+            : []),
         ],
       };
 
@@ -332,7 +416,9 @@ export function buildStoryScene(sceneId: string, s: SaveState): ActiveScene | nu
         ],
       };
 
-    case '4.3':
+    case '4.3': {
+      const suamiName = s.suami.name && s.suami.name !== 'Aa' ? s.suami.name : 'Arga';
+      const istriName = s.istri.name && s.istri.name !== 'Neng' ? s.istri.name : 'Dinda';
       return {
         id: '4.3',
         kind: 'story',
@@ -340,19 +426,42 @@ export function buildStoryScene(sceneId: string, s: SaveState): ActiveScene | nu
         title: 'Bab 4 · Gosip Helm Pink',
         subtitle: 'Hari 40, 17.00 · Depan pagar rumah',
         chooser: 'istri',
-        hint: 'Petunjuk: Kemarin motor suami mogok, lalu Nina mengantarnya ke bengkel Pak Darto.',
         lines: [
-          { speaker: 'Bu Mimin', text: 'Neng, kemarin Aa diboncengin perempuan, ya?' },
-          { speaker: s.istri.name, text: 'Perempuan siapa, Bu?' },
-          { speaker: 'Bu Mimin', text: 'Saya nggak bilang apa-apa, ya. Cuma helmnya pink.' },
-          { speaker: s.suami.name, text: 'Helm pink itu Aa yang pake, Neng. Helm Nina cuma ada satu ukuran!' },
+          { speaker: 'Bu Mimin', speakerKey: 'bu_mimin', text: 'Neng, kemarin Aa diboncengin perempuan, ya?' },
+          { speaker: istriName, speakerKey: 'istri', text: 'Perempuan siapa, Bu?' },
+          { speaker: 'Bu Mimin', speakerKey: 'bu_mimin', text: 'Saya nggak bilang apa-apa, ya. Cuma helmnya pink.' },
         ],
         choices: [
-          { id: '1', label: 'Tanya langsung ke suami dengan tenang & tertawa', sub: 'PERCAYA keduanya +5' },
-          { id: '2', label: 'Diam dan jawab "terserah"', sub: 'KESAL istri +20' },
-          { id: '3', label: 'Tanya Nina dulu di toko bunga', sub: 'Hubungan Nina +5, KESAL suami +5' },
+          {
+            id: '1',
+            label: `Tanya langsung ke ${suamiName} dengan tenang`,
+            reactions: [
+              { speaker: suamiName, speakerKey: 'suami', text: 'Helm pink itu Aa yang pake, Neng! Motor mogok, helm Nina cuma satu ukuran.' },
+              { speaker: istriName, speakerKey: 'istri', text: 'Oh ya ampun, kirain siapa... untung Neng tanya baik-baik.' },
+            ],
+            toastNote: `${suamiName} lega karena ditanya langsung dengan tenang.`,
+          },
+          {
+            id: '2',
+            label: 'Diam dan jawab "terserah"',
+            reactions: [
+              { speaker: 'Narasi', speakerKey: 'narasi', text: `${suamiName} bingung setengah sore, lalu baru cerita malamnya soal motor mogok dan helm Nina.`, tone: 'narasi' },
+              { speaker: istriName, speakerKey: 'istri', text: 'Kenapa nggak bilang dari kemarin sih? Kan Neng jadi keburu kesel...' },
+            ],
+            toastNote: `${istriName} agak malu karena sempat salah sangka.`,
+          },
+          {
+            id: '3',
+            label: 'Tanya Nina dulu di toko bunga',
+            reactions: [
+              { speaker: 'Nina', speakerKey: 'narasi', text: `Loh, itu helm saya dipake ${suamiName}! Motornya mogok, suaminya malu banget pake helm pink.` },
+              { speaker: suamiName, speakerKey: 'suami', text: 'Neng mah bikin gosip satu toko bunga ikut ketawa deh.' },
+            ],
+            toastNote: 'Nina jadi makin akrab, walau suami sedikit malu.',
+          },
         ],
       };
+    }
 
     case '4.4':
       return {
@@ -388,11 +497,38 @@ export function buildStoryScene(sceneId: string, s: SaveState): ActiveScene | nu
           { id: '1', label: 'Kebun sayur & pagar kayu (Rp50.000)', sub: '(*) Biaya makan turun -Rp1.000/hari · Tampil nyata di 3D!', isDefault: true, cost: 50000 },
           { id: '2', label: 'Taman bunga dari Nina & pagar putih (Rp50.000)', sub: 'RINDU turun 2 per hari · Tampil nyata di 3D!', cost: 50000 },
           { id: '3', label: 'Kursi teras santai & meja teh (Rp75.000)', sub: 'LELAH turun 2 per hari · Tampil nyata di 3D!', cost: 75000 },
+          ...(s.money < 50000
+            ? [
+                {
+                  id: '4',
+                  label: 'Rapikan halaman dulu pakai bibit pemberian Pak Budi',
+                  reactions: [
+                    { speaker: 'Pak Budi', speakerKey: 'pak_budi' as const, text: 'Nih bibit cabai sama tomat, tanam aja dulu. Pelan-pelan jadi kebun cantik.' },
+                  ],
+                  toastNote: 'Pak Budi memberi bibit! Kebun sayur sederhana mulai tumbuh.',
+                },
+              ]
+            : []),
         ],
       };
 
     // ================= BAB 5 =================
-    case '5.1':
+    case '5.1': {
+      const suamiName = s.suami.name && s.suami.name !== 'Aa' ? s.suami.name : 'Arga';
+      const istriName = s.istri.name && s.istri.name !== 'Neng' ? s.istri.name : 'Dinda';
+      const lines: ActiveScene['lines'] = [
+        { speaker: suamiName, speakerKey: 'suami', text: 'Neng, PS5 lagi diskon. Cuma tiga juta setengah.' },
+        { speaker: istriName, speakerKey: 'istri', text: 'Cuma? Aa, kita nikah belum pernah jalan-jalan.' },
+        { speaker: suamiName, speakerKey: 'suami', text: 'Kan Aa kerja tiap hari, pengen hiburan di rumah.' },
+        { speaker: istriName, speakerKey: 'istri', text: 'Neng juga kerja, A. Neng mah pengen lihat laut.' },
+      ];
+      if (s.flags.J7_PROMISE === 'laut_dulu') {
+        lines.push({ speaker: istriName, speakerKey: 'istri', text: 'Kemarin di depan Kafe Maya Aa bilang ke laut dulu, loh.' });
+      } else if (s.flags.J7_PROMISE === 'dua_celengan') {
+        lines.push({ speaker: istriName, speakerKey: 'istri', text: 'Bukannya kemarin kita sepakat nabung dua celengan bareng?' });
+      } else if (s.flags.J7_PROMISE === 'jangan_rahasia') {
+        lines.push({ speaker: istriName, speakerKey: 'istri', text: 'Inget janji kemarin ya, A—jangan ada yang beli diam-diam.' });
+      }
       return {
         id: '5.1',
         kind: 'story',
@@ -401,29 +537,23 @@ export function buildStoryScene(sceneId: string, s: SaveState): ActiveScene | nu
         subtitle: 'Hari 83, 19.00 · Konflik Tabungan Pertama',
         chooser: 'suami',
         isDrama: true,
-        lines: [
-          { speaker: s.suami.name, text: 'Neng, PS5 lagi diskon. Cuma tiga juta setengah.' },
-          { speaker: s.istri.name, text: 'Cuma? Aa, kita nikah belum pernah jalan-jalan.' },
-          { speaker: s.suami.name, text: 'Kan Aa kerja tiap hari, pengen hiburan di rumah.' },
-          { speaker: s.istri.name, text: 'Neng juga kerja, A. Neng mah pengen lihat laut.' },
-        ],
+        lines,
         choices: [
           {
             id: '1',
-            label: 'Beli diam-diam (PayLater DP Rp1.000.000 + cicilan Rp500rb×5)',
-            sub: 'PS5 = YA, PS5_RAHASIA = YA · Siap-siap kurir datang saat istri di rumah!',
+            label: 'Beli diam-diam (DP Rp1.000.000 + cicilan Rp500rb×5)',
             cost: 1000000,
           },
-          { id: '2', label: 'Liburan ke Pangandaran dulu', sub: 'Istri senang, tapi nanti muncul adegan main PS di rumah Raka' },
-          { id: '3', label: 'Dua celengan (Ikan Laut & Robot PS5)', sub: 'PERCAYA keduanya +15 · Membuka adegan main PS berdua!' },
+          { id: '2', label: 'Liburan ke Pangandaran dulu' },
+          { id: '3', label: 'Dua celengan (Ikan Laut & Robot PS5)' },
           {
             id: '4',
-            label: 'Beli PS5 bekas dari Raka dengan izin istri (Rp1.800.000)',
-            sub: 'Lebih hemat, tapi ada risiko 30% rusak di Hari 87',
+            label: 'Beli PS5 bekas dari Raka dengan izin istri',
             cost: 1800000,
           },
         ],
       };
+    }
 
     case '5.2A':
       return {
@@ -448,27 +578,54 @@ export function buildStoryScene(sceneId: string, s: SaveState): ActiveScene | nu
         ],
       };
 
-    case '5.2B':
+    case '5.2B': {
+      const suamiName = s.suami.name && s.suami.name !== 'Aa' ? s.suami.name : 'Arga';
+      const istriName = s.istri.name && s.istri.name !== 'Neng' ? s.istri.name : 'Dinda';
       return {
         id: '5.2B',
         kind: 'story',
         chapter: 5,
         title: 'Bab 5 · Main di Rumah Raka',
         subtitle: 'Hari 86, 22.30 · Chat WA malam hari',
-        chooser: 'suami',
+        chooser: 'istri',
         lines: [
-          { speaker: `${s.istri.name} (WA)`, text: 'A, di mana?', tone: 'wa' },
-          { speaker: `${s.suami.name} (WA)`, text: 'Bentar, Neng. Satu match lagi.', tone: 'wa' },
-          { speaker: `${s.istri.name} (WA)`, text: 'Match yang tadi jam 8 juga satu lagi.', tone: 'wa' },
+          { speaker: `${istriName} (WA)`, speakerKey: 'istri', text: 'A, di mana?', tone: 'wa' },
+          { speaker: `${suamiName} (WA)`, speakerKey: 'suami', text: 'Bentar, Neng. Satu match lagi.', tone: 'wa' },
+          { speaker: `${istriName} (WA)`, speakerKey: 'istri', text: 'Match yang tadi jam 8 juga satu lagi.', tone: 'wa' },
         ],
         choices: [
-          { id: '1', label: 'Segera pulang membawa martabak (Rp25.000)', sub: 'UANG -25.000 · KESAL istri -10', cost: 25000 },
-          { id: '2', label: 'Telepon sekarang dan jelaskan baik-baik', sub: 'PERCAYA istri +5' },
-          { id: '3', label: 'Matikan HP dulu biar fokus main', sub: 'KESAL istri +25, PERCAYA istri -10' },
+          {
+            id: '1',
+            label: 'Kirim WA santai: "Jangan lupa martabak ya, A."',
+            cost: 25000,
+            reactions: [
+              { speaker: `${suamiName} (WA)`, speakerKey: 'suami', text: 'Haha iya ampun Neng, Aa langsung pulang bawa martabak keju!', tone: 'wa' },
+            ],
+            toastNote: `${suamiName} pulang cepat membawa martabak hangat.`,
+          },
+          {
+            id: '2',
+            label: 'Telepon langsung tanya jam pulang',
+            reactions: [
+              { speaker: suamiName, speakerKey: 'suami', text: 'Maaf Neng, keasyikan main. Sepuluh menit lagi Aa di depan pintu.' },
+            ],
+            toastNote: 'Komunikasi langsung membuat hati lebih tenang.',
+          },
+          {
+            id: '3',
+            label: 'Biarkan dulu, bahas baik-baik besok pagi',
+            reactions: [
+              { speaker: 'Narasi', speakerKey: 'narasi', text: `${suamiName} pulang larut, dan kalian menyisakan obrolan tenang untuk esok pagi.`, tone: 'narasi' },
+            ],
+            toastNote: 'Ada sedikit ganjalan sampai dibahas besok pagi.',
+          },
         ],
       };
+    }
 
-    case '5.2C':
+    case '5.2C': {
+      const suamiName = s.suami.name && s.suami.name !== 'Aa' ? s.suami.name : 'Arga';
+      const istriName = s.istri.name && s.istri.name !== 'Neng' ? s.istri.name : 'Dinda';
       return {
         id: '5.2C',
         kind: 'story',
@@ -477,17 +634,43 @@ export function buildStoryScene(sceneId: string, s: SaveState): ActiveScene | nu
         subtitle: 'Hari 84, 20.00 · Celengan Ikan & Robot',
         chooser: 'berdua',
         lines: [
-          { speaker: 'Narasi', text: 'Di atas meja kini berdiri dua celengan: celengan ikan untuk ke laut, celengan robot untuk PS5.', tone: 'narasi' },
-          { speaker: s.suami.name, text: 'Kok ikannya lebih gendut?' },
-          { speaker: s.istri.name, text: 'Ikannya rajin makan, A.' },
-          { speaker: 'Narasi', text: 'Saat tabungan celengan cukup nanti, kalian membuka adegan main PS berdua—dan istri menang!', tone: 'narasi' },
+          { speaker: 'Narasi', speakerKey: 'narasi', text: 'Di atas meja kini berdiri dua celengan: celengan ikan untuk ke laut, celengan robot untuk PS5.', tone: 'narasi' },
+          { speaker: suamiName, speakerKey: 'suami', text: 'Kok ikannya lebih gendut?' },
+          { speaker: istriName, speakerKey: 'istri', text: 'Ikannya rajin makan, A.' },
         ],
         choices: [
-          { id: '1', label: 'Sepakat! Kita isi dua celengan ini bareng-bareng', sub: '(*) Fitur Dua Celengan aktif di Buku Kas', isDefault: true },
+          {
+            id: '1',
+            label: 'Bagi 50/50 seimbang ke ikan & robot',
+            isDefault: true,
+            reactions: [
+              { speaker: istriName, speakerKey: 'istri', text: 'Adil! Dua-duanya makin gendut bareng.' },
+            ],
+            toastNote: 'Tabungan Dua Celengan aktif dengan porsi seimbang!',
+          },
+          {
+            id: '2',
+            label: 'Fokuskan ke celengan ikan dulu (ke laut lebih cepat)',
+            reactions: [
+              { speaker: suamiName, speakerKey: 'suami', text: 'Siap, kita lihat ombak dulu baru main bareng di rumah.' },
+            ],
+            toastNote: 'Target liburan laut diprioritaskan lebih dulu.',
+          },
+          {
+            id: '3',
+            label: 'Fokuskan ke celengan robot dulu',
+            reactions: [
+              { speaker: istriName, speakerKey: 'istri', text: 'Boleh, tapi nanti Neng harus menang pas main pertama ya!' },
+            ],
+            toastNote: 'Target PS5 bersama diprioritaskan lebih dulu.',
+          },
         ],
       };
+    }
 
-    case '5.2D':
+    case '5.2D': {
+      const suamiName = s.suami.name && s.suami.name !== 'Aa' ? s.suami.name : 'Arga';
+      const istriName = s.istri.name && s.istri.name !== 'Neng' ? s.istri.name : 'Dinda';
       return {
         id: '5.2D',
         kind: 'story',
@@ -496,13 +679,29 @@ export function buildStoryScene(sceneId: string, s: SaveState): ActiveScene | nu
         subtitle: 'Hari 84, 15.00 · Serah terima di teras',
         chooser: 'suami',
         lines: [
-          { speaker: 'Raka', text: 'Aman, bro. Cuma kadang kipasnya bunyi kayak pesawat mau lepas landas.' },
-          { speaker: s.istri.name, text: 'Yang penting izin dulu ya, A. Nanti Neng ikut main juga!' },
+          { speaker: 'Raka', speakerKey: 'raka', text: 'Aman, bro. Cuma kadang kipasnya bunyi kayak pesawat mau lepas landas.' },
+          { speaker: istriName, speakerKey: 'istri', text: 'Yang penting izin dulu ya, A. Nanti Neng ikut main juga!' },
         ],
         choices: [
-          { id: '1', label: 'Pasang di ruang tamu sekarang!', sub: 'PS5 tampil di rumah 3D (risiko 30% butuh servis di Hari 87)' },
+          {
+            id: '1',
+            label: 'Pasang langsung di ruang tamu sekarang',
+            reactions: [
+              { speaker: suamiName, speakerKey: 'suami', text: 'Bismillah, semoga kipasnya aman terus!' },
+            ],
+            toastNote: 'PS5 terpasang di ruang tamu!',
+          },
+          {
+            id: '2',
+            label: 'Tes colok & bersihkan debu bareng Raka dulu',
+            reactions: [
+              { speaker: 'Raka', speakerKey: 'raka', text: 'Nah gitu teliti, bro. Debunya lumayan nih, jadi lebih adem!' },
+            ],
+            toastNote: 'PS5 dibersihkan dulu—risiko rusak di Hari 87 berkurang.',
+          },
         ],
       };
+    }
 
     case '5.2D_rusak':
       return {
@@ -553,7 +752,23 @@ export function buildStoryScene(sceneId: string, s: SaveState): ActiveScene | nu
         ],
       };
 
-    case '5.4':
+    case '5.4': {
+      const suamiName = s.suami.name && s.suami.name !== 'Aa' ? s.suami.name : 'Arga';
+      const istriName = s.istri.name && s.istri.name !== 'Neng' ? s.istri.name : 'Dinda';
+      const lines: ActiveScene['lines'] = [
+        { speaker: 'Narasi', speakerKey: 'narasi', text: `${istriName} menemukan amplop dari Mamah berisi Rp100.000 di saku jaket ${suamiName}.`, tone: 'narasi' },
+      ];
+      if (s.flags.AMPLOP_CLUE_1 || s.flags.AMPLOP_CLUE_2) {
+        lines.push({
+          speaker: istriName,
+          speakerKey: 'istri',
+          text: s.flags.AMPLOP_CLUE_2
+            ? 'Ini amplop krem yang kemarin Neng lihat di dasar lemari, ya? Dari hari pertama kita di sini, A.'
+            : 'Ini nyambung sama sobekan amplop krem yang kemarin di laci jaket, ya? Dari hari pertama kita di sini, A.',
+        });
+      } else {
+        lines.push({ speaker: istriName, speakerKey: 'istri', text: 'Ini dari hari pertama kita di sini, A.' });
+      }
       return {
         id: '5.4',
         kind: 'story',
@@ -562,15 +777,13 @@ export function buildStoryScene(sceneId: string, s: SaveState): ActiveScene | nu
         subtitle: 'Hari 91, 20.00 · Kembali dari perjalanan',
         chooser: 'suami',
         isDrama: true,
-        lines: [
-          { speaker: 'Narasi', text: f('{ISTRI} menemukan amplop dari Mamah berisi Rp100.000 di saku jaket {SUAMI}.'), tone: 'narasi' },
-          { speaker: s.istri.name, text: 'Ini dari hari pertama kita di sini, A.' },
-        ],
+        lines,
         choices: [
-          { id: '1', label: '"Aa simpan buat jaga-jaga. Harusnya Aa bilang."', sub: 'UANG +100.000 · PERCAYA istri -5' },
-          { id: '2', label: '"Aa lupa."', sub: 'UANG +100.000 · PERCAYA istri -15' },
+          { id: '1', label: '"Aa simpan buat jaga-jaga. Harusnya Aa bilang."' },
+          { id: '2', label: '"Aa lupa."' },
         ],
       };
+    }
 
     // ================= BAB 6 =================
     case '6.1':
@@ -617,7 +830,9 @@ export function buildStoryScene(sceneId: string, s: SaveState): ActiveScene | nu
         ],
       };
 
-    case '6.3':
+    case '6.3': {
+      const suamiName = s.suami.name && s.suami.name !== 'Aa' ? s.suami.name : 'Arga';
+      const istriName = s.istri.name && s.istri.name !== 'Neng' ? s.istri.name : 'Dinda';
       return {
         id: '6.3',
         kind: 'story',
@@ -626,16 +841,23 @@ export function buildStoryScene(sceneId: string, s: SaveState): ActiveScene | nu
         subtitle: 'Hari 95, 21.30 · Obrolan pelan di malam hari',
         chooser: 'suami',
         lines: [
-          { speaker: s.istri.name, text: 'Neng capek jadi tamu di dapur sendiri.' },
-          { speaker: s.suami.name, text: 'Mamah nggak ada maksud jahat, Neng.' },
-          { speaker: s.istri.name, text: 'Neng tahu. Tapi tetap kerasa.' },
+          {
+            speaker: istriName,
+            speakerKey: 'istri',
+            text: s.flags.BELA_PASANGAN
+              ? 'Makasih kemarin Aa udah belain Neng, tapi Neng masih agak sungkan di dapur sendiri.'
+              : 'Neng capek jadi tamu di dapur sendiri.',
+          },
+          { speaker: suamiName, speakerKey: 'suami', text: 'Mamah nggak ada maksud jahat, Neng.' },
+          { speaker: istriName, speakerKey: 'istri', text: 'Neng tahu. Tapi tetap kerasa.' },
         ],
         choices: [
-          { id: '1', label: '"Besok Aa yang ngomong pelan-pelan ke Mamah."', sub: 'PERCAYA istri +10' },
-          { id: '2', label: '"Tahan tiga hari lagi, ya."', sub: 'KESAL istri +10' },
-          { id: '3', label: '"Neng maunya gimana? Aa ikut dukung."', sub: 'KESAL istri -10' },
+          { id: '1', label: '"Besok Aa yang ngomong pelan-pelan ke Mamah."' },
+          { id: '2', label: '"Tahan tiga hari lagi, ya."' },
+          { id: '3', label: '"Neng maunya gimana? Aa ikut dukung."' },
         ],
       };
+    }
 
     case '6.4':
       return {
@@ -657,7 +879,42 @@ export function buildStoryScene(sceneId: string, s: SaveState): ActiveScene | nu
         ],
       };
 
-    case '6.5':
+    case '6.5': {
+      const suamiName = s.suami.name && s.suami.name !== 'Aa' ? s.suami.name : 'Arga';
+      const istriName = s.istri.name && s.istri.name !== 'Neng' ? s.istri.name : 'Dinda';
+      const bothHigh = s.suami.emotions.percaya >= 70 && s.istri.emotions.percaya >= 70 && !s.flags.PS5_RAHASIA;
+      const bothMid = s.suami.emotions.percaya >= 50 && s.istri.emotions.percaya >= 50;
+      const endingType: 'A' | 'B' | 'C' = bothHigh ? 'A' : bothMid ? 'B' : 'C';
+
+      const lines: ActiveScene['lines'] = [
+        { speaker: 'Mamah', speakerKey: 'bu_sari', text: 'Cobeknya Mamah pindahin lagi ke tempat Neng. Nih, Cobek Warisan buat kalian.' },
+      ];
+      if (s.flags.BELA_PASANGAN) {
+        lines.push({ speaker: 'Mamah', speakerKey: 'bu_sari', text: 'Pinter kamu jaga istri.', tone: 'bisik' });
+      }
+      lines.push(
+        { speaker: istriName, speakerKey: 'istri', text: 'Ke sini lagi ya, Mah.' },
+        { speaker: suamiName, speakerKey: 'suami', text: 'Serius?', tone: 'bisik' },
+        { speaker: istriName, speakerKey: 'istri', text: 'Kabarin dulu tapi.', tone: 'bisik' }
+      );
+      if (endingType === 'A') {
+        lines.push(
+          { speaker: 'Narasi', speakerKey: 'narasi', text: 'Akhir Musim 1 · Hangat & Kompak. Pintu tertutup pelan, tawa kalian memenuhi ruang tamu yang dulu kosong.', tone: 'narasi' },
+          { speaker: suamiName, speakerKey: 'suami', text: 'Dari rumah kosong tanpa kursi, lumayan jauh juga ya kita.' },
+          { speaker: istriName, speakerKey: 'istri', text: 'Yang penting kita jalan bareng terus, A.' }
+        );
+      } else if (endingType === 'B') {
+        lines.push(
+          { speaker: 'Narasi', speakerKey: 'narasi', text: 'Akhir Musim 1 · Sederhana tapi Aman. Tidak semuanya sempurna, tapi rumah kecil ini terasa teduh.', tone: 'narasi' },
+          { speaker: istriName, speakerKey: 'istri', text: 'Pelan-pelan ya, A. Yang penting tetap pulang ke sini.' }
+        );
+      } else {
+        lines.push(
+          { speaker: 'Narasi', speakerKey: 'narasi', text: 'Akhir Musim 1 · Mulai Lagi Lebih Terbuka. Kalian duduk di lantai seperti hari pertama, tanpa menyembunyikan apa pun.', tone: 'narasi' },
+          { speaker: suamiName, speakerKey: 'suami', text: 'Banyak kurangnya ya, Neng. Mulai besok Aa belajar lebih jujur lagi.' },
+          { speaker: istriName, speakerKey: 'istri', text: 'Sama, A. Kita mulai ulang bareng-bareng.' }
+        );
+      }
       return {
         id: '6.5',
         kind: 'story',
@@ -665,17 +922,10 @@ export function buildStoryScene(sceneId: string, s: SaveState): ActiveScene | nu
         title: 'Bab 6 · Mamah Pulang (Akhir Musim 1)',
         subtitle: 'Hari 98, 09.00 · Pagi yang hangat di teras',
         chooser: 'berdua',
-        lines: [
-          { speaker: 'Mamah', text: 'Cobeknya Mamah pindahin lagi ke tempat Neng. Nih, Cobek Warisan buat kalian.' },
-          { speaker: s.istri.name, text: '(memeluk Mamah) Ke sini lagi ya, Mah.' },
-          { speaker: s.suami.name, text: 'Serius?', tone: 'bisik' },
-          { speaker: s.istri.name, text: 'Kabarin dulu tapi.', tone: 'bisik' },
-          { speaker: 'Narasi', text: 'Pintu tertutup pelan. Rumah kecil ini kini benar-benar terasa milik kalian berdua. Hadiah: Cobek Warisan (masak lebih mudah dapat Bintang 3)!', tone: 'narasi' },
-        ],
-        choices: [
-          { id: '1', label: 'Tutup Musim 1: Pengantin Baru ✨', sub: '(*) Simpan semua penanda cerita & lanjut Mode Bebas (siap Musim 2!)', isDefault: true },
-        ],
+        lines,
+        choices: [],
       };
+    }
 
     default:
       return buildSeason2Scene(sceneId, s);

@@ -104,6 +104,12 @@ export interface StoryFlags {
   BAB12_PLAN?: 0 | 1 | 2 | 3;
   ENDING_TYPE?: '' | 'A' | 'B' | 'C';
   KUCING_CICILAN?: boolean;
+  // Prompt 4 bridge & ending flags
+  J7_PROMISE?: '' | 'laut_dulu' | 'dua_celengan' | 'jangan_rahasia';
+  AMPLOP_CLUE_1?: boolean;
+  AMPLOP_CLUE_2?: boolean;
+  CELENGAN_FOCUS?: '' | 'seimbang' | 'ikan' | 'robot';
+  MUSIM1_ENDING?: '' | 'A' | 'B' | 'C';
 }
 
 export type BedType = 'none' | 'lipat' | 'bekas_raka' | 'baru';

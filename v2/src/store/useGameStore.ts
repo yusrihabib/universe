@@ -516,26 +516,26 @@ function scheduleDayStoryScenes(s: SaveState) {
   const done = (id: string) => s.completedSceneIds.includes(id);
 
   // Bab 1 (Hari 1-2)
-  if (s.day === 1 && !done('1.1')) {
+  if (s.day >= 1 && !done('1.1')) {
     enqueueScene(s, buildStoryScene('1.1', s));
     return;
   }
-  if (s.day === 2 && !done('1.6')) {
+  if (s.day >= 2 && !done('1.6')) {
     enqueueScene(s, buildStoryScene('1.6', s));
     return;
   }
 
-  // Bab 2 (Hari 3-8)
-  if (s.day === 3 && !done('2.1')) {
+  // Bab 2 (Hari 3-22)
+  if (s.day >= 3 && !done('2.1')) {
     s.chapter = Math.max(s.chapter, 2);
     enqueueScene(s, buildStoryScene('2.1', s));
     return;
   }
-  if (s.day === 4 && !done('2.2')) {
+  if (s.day >= 4 && !done('2.2')) {
     enqueueScene(s, buildStoryScene('2.2', s));
     return;
   }
-  if (s.day === 7 && !done('2.5')) {
+  if (s.day >= 7 && !done('2.5')) {
     // Auto-ensure partner also got placed if player only interviewed themselves
     if (!s.suami.career.jobId && !s.istri.career.jobId) {
       // Raka helps!
@@ -549,7 +549,7 @@ function scheduleDayStoryScenes(s: SaveState) {
     enqueueScene(s, buildStoryScene('2.5', s));
     return;
   }
-  if (s.day === 8 && !done('2.6')) {
+  if (s.day >= 8 && !done('2.6')) {
     // Guarantee at least 1 job if somehow still jobless
     if (!s.suami.career.jobId && !s.istri.career.jobId) {
       const wp = WORKPLACE_MAP.kafe_maya;
@@ -558,97 +558,137 @@ function scheduleDayStoryScenes(s: SaveState) {
     enqueueScene(s, buildStoryScene('2.6', s));
     return;
   }
+  // Adegan jembatan Bab 2 (menjaga jarak <= 5 hari sebelum gajian H26)
+  if (s.day >= 12 && !done('J1')) {
+    enqueueScene(s, buildStoryScene('J1', s));
+    return;
+  }
+  if (s.day >= 17 && !done('J2')) {
+    enqueueScene(s, buildStoryScene('J2', s));
+    return;
+  }
+  if (s.day >= 22 && !done('J3')) {
+    enqueueScene(s, buildStoryScene('J3', s));
+    return;
+  }
 
   // Bab 3 (Hari 26-31)
-  if (s.day === 26 && !done('3.1')) {
+  if (s.day >= 26 && !done('3.1')) {
     s.chapter = Math.max(s.chapter, 3);
     enqueueScene(s, buildStoryScene('3.1', s));
     return;
   }
-  if (s.day === 27 && !done('3.2')) {
+  if (s.day >= 27 && !done('3.2')) {
     enqueueScene(s, buildStoryScene('3.2', s));
     return;
   }
-  if (s.day === 29 && !done('3.4')) {
+  if (s.day >= 29 && !done('3.4')) {
     enqueueScene(s, buildStoryScene('3.4', s));
     return;
   }
-  if (s.day === 31 && !done('3.5')) {
+  if (s.day >= 31 && !done('3.5')) {
     enqueueScene(s, buildStoryScene('3.5', s));
     return;
   }
 
-  // Bab 4 (Hari 34-47)
-  if (s.day === 34 && !done('4.1')) {
+  // Bab 4 (Hari 34-75)
+  if (s.day >= 34 && !done('4.1')) {
     s.chapter = Math.max(s.chapter, 4);
     enqueueScene(s, buildStoryScene('4.1', s));
     return;
   }
-  if (s.day === 35 && !done('4.2')) {
+  if (s.day >= 35 && !done('4.2')) {
     enqueueScene(s, buildStoryScene('4.2', s));
     return;
   }
-  if (s.day === 40 && !done('4.3')) {
+  if (s.day >= 38 && s.flags.RAHASIA_AMPLOP && !done('C1')) {
+    enqueueScene(s, buildStoryScene('C1', s));
+    return;
+  }
+  if (s.day >= 40 && !done('4.3')) {
     enqueueScene(s, buildStoryScene('4.3', s));
     return;
   }
-  if (s.day === 42 && !done('4.4')) {
+  if (s.day >= 42 && !done('4.4')) {
     enqueueScene(s, buildStoryScene('4.4', s));
     return;
   }
-  if (s.day === 47 && !done('4.5')) {
+  if (s.day >= 47 && !done('4.5')) {
     enqueueScene(s, buildStoryScene('4.5', s));
+    return;
+  }
+  // Adegan jembatan Bab 4 (menjaga jarak <= 8 hari sebelum Bab 5 H83)
+  if (s.day >= 54 && !done('J4')) {
+    enqueueScene(s, buildStoryScene('J4', s));
+    return;
+  }
+  if (s.day >= 61 && !done('J5')) {
+    enqueueScene(s, buildStoryScene('J5', s));
+    return;
+  }
+  if (s.day >= 68 && !done('J6')) {
+    enqueueScene(s, buildStoryScene('J6', s));
+    return;
+  }
+  if (s.day >= 70 && s.flags.RAHASIA_AMPLOP && !done('C2')) {
+    enqueueScene(s, buildStoryScene('C2', s));
+    return;
+  }
+  if (s.day >= 75 && !done('J7')) {
+    enqueueScene(s, buildStoryScene('J7', s));
     return;
   }
 
   // Bab 5 (Hari 83-91)
-  if (s.day === 83 && !done('5.1')) {
+  if (s.day >= 83 && !done('5.1')) {
     s.chapter = Math.max(s.chapter, 5);
     enqueueScene(s, buildStoryScene('5.1', s));
     return;
   }
-  if (s.day === 85 && s.flags.PS5_RAHASIA && !done('5.2A')) {
+  if (s.day >= 85 && s.flags.PS5_RAHASIA && !done('5.2A')) {
     enqueueScene(s, buildStoryScene('5.2A', s));
     return;
   }
-  if (s.day === 86 && !s.flags.PS5 && !s.flags.DUA_CELENGAN_ACTIVE && !done('5.2B')) {
+  if (s.day >= 86 && done('5.1') && !s.flags.PS5 && !s.flags.DUA_CELENGAN_ACTIVE && !done('5.2B')) {
     enqueueScene(s, buildStoryScene('5.2B', s));
     return;
   }
-  if (s.day === 87 && s.flags.PS5_BEKAS_RISK_DAY === 87 && !done('5.2D_rusak')) {
-    if (Math.random() < 0.3) {
+  if (s.day >= 87 && (s.flags.PS5_BEKAS_RISK_DAY === 87 || s.flags.PS5_BEKAS_RISK_DAY === 88) && !done('5.2D_rusak')) {
+    const riskChance = s.flags.PS5_BEKAS_RISK_DAY === 88 ? 0.1 : 0.3;
+    s.flags.PS5_BEKAS_RISK_DAY = 0;
+    if (Math.random() < riskChance) {
       enqueueScene(s, buildStoryScene('5.2D_rusak', s));
       return;
     }
   }
-  if (s.day === 90 && !done('5.3')) {
+  if (s.day >= 90 && !done('5.3')) {
     enqueueScene(s, buildStoryScene('5.3', s));
     return;
   }
-  if (s.day === 91 && s.flags.RAHASIA_AMPLOP && !done('5.4')) {
+  if (s.day >= 91 && s.flags.RAHASIA_AMPLOP && !done('5.4')) {
     enqueueScene(s, buildStoryScene('5.4', s));
     return;
   }
 
   // Bab 6 (Hari 92-98)
-  if (s.day === 92 && !done('6.1')) {
+  if (s.day >= 92 && !done('6.1')) {
     s.chapter = Math.max(s.chapter, 6);
     enqueueScene(s, buildStoryScene('6.1', s));
     return;
   }
-  if (s.day === 93 && !done('6.2')) {
+  if (s.day >= 93 && !done('6.2')) {
     enqueueScene(s, buildStoryScene('6.2', s));
     return;
   }
-  if (s.day === 95 && !done('6.3')) {
+  if (s.day >= 95 && !done('6.3')) {
     enqueueScene(s, buildStoryScene('6.3', s));
     return;
   }
-  if (s.day === 96 && !done('6.4')) {
+  if (s.day >= 96 && !done('6.4')) {
     enqueueScene(s, buildStoryScene('6.4', s));
     return;
   }
-  if (s.day === 98 && !done('6.5')) {
+  if (s.day >= 98 && !done('6.5')) {
     enqueueScene(s, buildStoryScene('6.5', s));
     return;
   }
@@ -1259,17 +1299,18 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
   skipToNextStoryDay: () => {
     const storyDays = [
-      2, 3, 4, 7, 8, 26, 27, 29, 31, 34, 35, 40, 42, 47, 83, 85, 86, 90, 91, 92, 93, 95, 96, 98,
+      2, 3, 4, 7, 8, 12, 17, 22, 26, 27, 29, 31, 34, 35, 38, 40, 42, 47, 54, 61, 68, 70, 75, 83, 85, 86, 90, 91, 92, 93, 95, 96, 98,
       105, 106, 110, 112, 122, 123, 125, 128, 131, 133, 139, 145, 148, 152, 158, 160, 161, 163, 170,
       176, 183, 189, 194, 196, 204, 212, 225, 232, 246, 251, 258, 279, 280,
     ];
-    const cur = get().day;
-    const target = storyDays.find((d) => d > cur);
+    const startDay = get().day;
+    const target = storyDays.find((d) => d > startDay);
     if (!target) {
       get().sleepNextDay();
       return;
     }
-    const maxJumps = Math.min(target - cur, 14);
+    const maxJumps = target - startDay;
+    let jumped = 0;
     for (let i = 0; i < maxJumps; i++) {
       const st = get();
       if (st.activeScene || st.billsDueNow) break;
@@ -1294,7 +1335,17 @@ export const useGameStore = create<GameStore>((set, get) => ({
         });
       }
       get().sleepNextDay();
-      if (get().activeScene) break;
+      jumped += 1;
+      if (get().activeScene || get().billsDueNow) break;
+    }
+    if (jumped > 1) {
+      const endState = get();
+      const reason = endState.billsDueNow
+        ? 'Berhenti karena ada tagihan jatuh tempo.'
+        : endState.activeScene
+        ? `Adegan "${endState.activeScene.title}" dimulai.`
+        : `Sekarang Hari ${endState.day}.`;
+      get().showToast(`Melewati ${jumped} hari (H${startDay} → H${endState.day}). ${reason}`, 'info');
     }
   },
 
@@ -1348,9 +1399,9 @@ export const useGameStore = create<GameStore>((set, get) => ({
       const scene = s.activeScene;
       if (!scene) return prev;
 
-      const opt = scene.choices.find((c) => c.id === optionId);
-      if (!opt) return prev;
-      if (opt.cost && s.money < opt.cost) {
+      const opt = scene.choices.length > 0 ? scene.choices.find((c) => c.id === optionId) : undefined;
+      if (scene.choices.length > 0 && !opt) return prev;
+      if (opt?.cost && s.money < opt.cost) {
         s.toast = { id: ++toastSeq, text: 'Uang belum cukup untuk pilihan ini.', tone: 'warn' };
         return s;
       }
@@ -1363,13 +1414,13 @@ export const useGameStore = create<GameStore>((set, get) => ({
 
       // Track monthly card [BIAYA] spend
       const cardDef = scene.cardId ? EVENT_CARDS_SEASON_1.find((c) => c.id === scene.cardId) : undefined;
-      if (cardDef?.isCost && opt.cost) {
+      if (cardDef?.isCost && opt?.cost) {
         s.monthlyCardCostSpent += opt.cost;
       }
 
       // Clear active scene before potential follow-ups
       s.activeScene = null;
-      if (opt.toastNote) {
+      if (opt?.toastNote) {
         s.toast = {
           id: ++toastSeq,
           text: opt.toastNote,
@@ -1533,6 +1584,107 @@ export const useGameStore = create<GameStore>((set, get) => ({
             s.toast = { id: ++toastSeq, text: 'Bab 2 Selesai! +Rp25.000 & menu Karier resmi terbuka!', tone: 'good' };
             break;
 
+          case 'J1':
+            if (optionId === '1') {
+              modEmotions(s.suami, { rindu: -10 });
+              modEmotions(s.istri, { rindu: -10 });
+            } else if (optionId === '2') {
+              addLedger(s, 'Nasi padang bekal tertukar', -20000, 'makan');
+              modEmotions(s.suami, { percaya: 5 });
+            } else {
+              modEmotions(s.suami, { kesal: 5 }, 'saling bercanda soal bekal tertukar', s.kesalReasons);
+            }
+            break;
+
+          case 'J2':
+            if (optionId === '1') {
+              modEmotions(s.suami, { rindu: -10 });
+              modEmotions(s.istri, { rindu: -10 });
+            } else if (optionId === '2') {
+              addLedger(s, 'Bonus lembur', 45000, 'gaji');
+              modEmotions(s.suami, { percaya: 5 });
+              modEmotions(s.istri, { lelah: 5 });
+            } else {
+              addLedger(s, 'Bonus lembur', 45000, 'gaji');
+              modEmotions(s.suami, { kesal: 12 }, 'lembur tanpa kabar saat janji makan', s.kesalReasons);
+            }
+            break;
+
+          case 'J3':
+            if (optionId === '1') {
+              modEmotions(s.suami, { percaya: 5 });
+              modEmotions(s.istri, { percaya: 5 });
+            } else if (optionId === '2') {
+              modEmotions(s.suami, { rindu: -10 });
+            } else {
+              addLedger(s, 'Beli tahu bulat malam', -10000, 'makan');
+              modEmotions(s.suami, { rindu: -5 });
+              modEmotions(s.istri, { rindu: -5 });
+            }
+            break;
+
+          case 'C1':
+            s.flags.AMPLOP_CLUE_1 = true;
+            if (optionId === '1') {
+              modEmotions(s.istri, { percaya: -3 });
+            } else if (optionId === '2') {
+              modEmotions(s.istri, { percaya: -5 });
+            }
+            break;
+
+          case 'J4':
+            if (optionId === '1') {
+              modEmotions(s.suami, { percaya: 10 });
+              modEmotions(s.istri, { percaya: 10 });
+            } else if (optionId === '2') {
+              addLedger(s, 'Martabak semangati pasangan', -25000, 'makan');
+              modEmotions(s.suami, { rindu: -10 });
+            } else {
+              modEmotions(s.suami, { kesal: 5 }, 'merasa kurang terbuka soal prestasi kerja', s.kesalReasons);
+              modEmotions(s.istri, { kesal: 5 }, 'menahan kabar gembira agar suami tidak minder', s.kesalReasons);
+            }
+            break;
+
+          case 'J5':
+            if (optionId === '1') {
+              modEmotions(s.istri, { percaya: 10, lelah: -15 });
+              modEmotions(s.suami, { lelah: 5 });
+            } else if (optionId === '2') {
+              addLedger(s, 'Bubur ayam untuk istri sakit', -18000, 'makan');
+              modEmotions(s.istri, { lelah: -20 });
+            } else {
+              s.npcRelations.sari = clamp((s.npcRelations.sari ?? 20) + 5);
+              modEmotions(s.istri, { lelah: -15 });
+            }
+            break;
+
+          case 'J6':
+            if (optionId === '1') {
+              modEmotions(s.istri, { rindu: -12 });
+            } else if (optionId === '2') {
+              modEmotions(s.suami, { percaya: 5 });
+              modEmotions(s.istri, { percaya: 5 });
+            } else {
+              modEmotions(s.istri, { rindu: 5 });
+            }
+            break;
+
+          case 'C2':
+            s.flags.AMPLOP_CLUE_2 = true;
+            if (optionId === '2' || optionId === '3') {
+              modEmotions(s.istri, { percaya: -5 });
+            }
+            break;
+
+          case 'J7':
+            s.flags.J7_PROMISE =
+              optionId === '1' ? 'laut_dulu' : optionId === '2' ? 'dua_celengan' : 'jangan_rahasia';
+            if (optionId === '2') {
+              modEmotions(s.suami, { percaya: 3 });
+              modEmotions(s.istri, { percaya: 3 });
+            }
+            break;
+
           case '3.1':
             if (optionId === '1') {
               modEmotions(s.suami, { percaya: 5 });
@@ -1549,8 +1701,20 @@ export const useGameStore = create<GameStore>((set, get) => ({
             break;
 
           case '3.2': {
-            const stoveCost = s.flags.DISKON_KOMPOR ? 425000 : 450000;
-            addLedger(s, 'Beli Kompor, Gas, Panci, Wajan & Cobek', -Math.min(s.money, stoveCost), 'belanja');
+            const targetCost = optionId === '2' ? 350000 : s.flags.DISKON_KOMPOR ? 425000 : 450000;
+            const payCost = optionId === '3' ? Math.min(s.money, 100000) : Math.min(s.money, targetCost);
+            if (payCost > 0) {
+              addLedger(
+                s,
+                optionId === '3'
+                  ? 'DP Kompor & Gas (cicil Bu Ratna)'
+                  : optionId === '2'
+                  ? 'Beli Kompor & Gas (panci menyusul)'
+                  : 'Beli Kompor, Gas, Panci, Wajan & Cobek',
+                -payCost,
+                'belanja'
+              );
+            }
             s.house.stove = true;
             s.house.houseTier = Math.max(s.house.houseTier, 1);
             if (!s.unlockedRecipes.includes('sayur_asem')) s.unlockedRecipes = [...s.unlockedRecipes, 'sayur_asem'];
@@ -1570,9 +1734,17 @@ export const useGameStore = create<GameStore>((set, get) => ({
             break;
 
           case '3.4':
-            addLedger(s, 'Arisan & kiriman orang tua', -250000, 'tagihan');
-            addLedger(s, 'Kondangan sepupu', -100000, 'tagihan');
-            addLedger(s, 'Listrik, air & iuran desa', -125000, 'tagihan');
+            if (optionId === '3') {
+              const partial = Math.min(s.money, 125000);
+              if (partial > 0) addLedger(s, 'Bayar tagihan wajib seadanya', -partial, 'tagihan');
+            } else if (optionId === '2') {
+              addLedger(s, 'Kondangan sepupu', -100000, 'tagihan');
+              addLedger(s, 'Listrik, air & iuran desa', -125000, 'tagihan');
+            } else {
+              addLedger(s, 'Arisan & kiriman orang tua', -250000, 'tagihan');
+              addLedger(s, 'Kondangan sepupu', -100000, 'tagihan');
+              addLedger(s, 'Listrik, air & iuran desa', -125000, 'tagihan');
+            }
             s.billsPaidMonth = getCalendarInfo(s.day).month;
             s.billsDueNow = false;
             bumpMission(s, (id) => id.startsWith('m_tagihan_'));
@@ -1606,8 +1778,10 @@ export const useGameStore = create<GameStore>((set, get) => ({
               s.storyCookRecipeId = 'nasi_liwet';
               s.storyCookContext = 'bab4_syukuran';
               s.activeModal = 'cooking';
-            } else {
+            } else if (optionId === '3') {
               addLedger(s, 'Teh & gorengan syukuran', -40000, 'belanja');
+              for (const n of NPCS) s.npcRelations[n.id] = clamp((s.npcRelations[n.id] ?? 20) + 5);
+            } else {
               for (const n of NPCS) s.npcRelations[n.id] = clamp((s.npcRelations[n.id] ?? 20) + 5);
             }
             break;
@@ -1658,9 +1832,12 @@ export const useGameStore = create<GameStore>((set, get) => ({
             } else if (optionId === '2') {
               addLedger(s, 'Bangun Taman Bunga Nina & Pagar Putih', -50000, 'belanja');
               s.house.yard = 'taman';
-            } else {
+            } else if (optionId === '3') {
               addLedger(s, 'Bangun Kursi Teras Santai', -75000, 'belanja');
               s.house.yard = 'teras';
+            } else {
+              s.house.yard = 'kebun';
+              s.npcRelations.budi = clamp((s.npcRelations.budi ?? 20) + 5);
             }
             s.house.houseTier = Math.max(s.house.houseTier, 2);
             if (!s.unlockedRecipes.includes('nasi_liwet')) s.unlockedRecipes = [...s.unlockedRecipes, 'nasi_liwet'];
@@ -1714,10 +1891,31 @@ export const useGameStore = create<GameStore>((set, get) => ({
             if (optionId === '1') {
               addLedger(s, 'Martabak pulang dari rumah Raka', -25000, 'makan');
               modEmotions(s.istri, { kesal: -10 });
+              modEmotions(s.suami, { rindu: -5 });
             } else if (optionId === '2') {
               modEmotions(s.istri, { percaya: 5 });
+              modEmotions(s.suami, { percaya: 5 });
             } else {
-              modEmotions(s.istri, { kesal: 25, percaya: -10 }, 'mematikan HP saat main PS malam-malam', s.kesalReasons);
+              modEmotions(s.istri, { kesal: 10 }, 'suami terlalu larut main PS di rumah Raka', s.kesalReasons);
+            }
+            break;
+
+          case '5.2C':
+            s.flags.CELENGAN_FOCUS = optionId === '2' ? 'ikan' : optionId === '3' ? 'robot' : 'seimbang';
+            if (optionId === '2') {
+              modEmotions(s.istri, { rindu: -5 });
+            } else if (optionId === '3') {
+              modEmotions(s.suami, { rindu: -5 });
+            } else {
+              modEmotions(s.suami, { percaya: 5 });
+              modEmotions(s.istri, { percaya: 5 });
+            }
+            break;
+
+          case '5.2D':
+            s.flags.PS5_BEKAS_RISK_DAY = optionId === '2' ? 88 : 87;
+            if (optionId === '2') {
+              s.npcRelations.raka = clamp((s.npcRelations.raka ?? 20) + 5);
             }
             break;
 
@@ -1796,12 +1994,22 @@ export const useGameStore = create<GameStore>((set, get) => ({
             }
             break;
 
-          case '6.5':
+          case '6.5': {
+            const bothHigh = s.suami.emotions.percaya >= 70 && s.istri.emotions.percaya >= 70 && !s.flags.PS5_RAHASIA;
+            const bothMid = s.suami.emotions.percaya >= 50 && s.istri.emotions.percaya >= 50;
+            s.flags.MUSIM1_ENDING = bothHigh ? 'A' : bothMid ? 'B' : 'C';
+            if (s.flags.MUSIM1_ENDING === 'C') {
+              modEmotions(s.suami, { percaya: 10 });
+              modEmotions(s.istri, { percaya: 10 });
+              s.suami.emotions.kesal = 0;
+              s.istri.emotions.kesal = 0;
+            }
             s.flags.COBEK_WARISAN = true;
             s.season1Completed = true;
             s.freePlay = true;
             s.activeModal = 'season1_end';
             break;
+          }
 
           // ===== BAB 7: DUA GARIS =====
           case '7.0':

@@ -9,6 +9,8 @@ export function NpcModal() {
   const setModal = useGameStore((s) => s.setModal);
   const day = useGameStore((s) => s.day);
   const npcRelations = useGameStore((s) => s.npcRelations);
+  const flags = useGameStore((s) => s.flags);
+  const completedSceneIds = useGameStore((s) => s.completedSceneIds);
   const weekendActivityDoneToday = useGameStore((s) => s.weekendActivityDoneToday);
   const visitNpc = useGameStore((s) => s.visitNpc);
   const doWeekendActivity = useGameStore((s) => s.doWeekendActivity);
@@ -20,6 +22,12 @@ export function NpcModal() {
 
   const cal = getCalendarInfo(day);
   const activeNpc = selectedNpcId ? NPCS.find((n) => n.id === selectedNpcId) : null;
+  const pagarResolved = completedSceneIds.includes('4.2');
+  const pagarNote = pagarResolved
+    ? flags.DAMAI_PAGAR
+      ? 'Pak Darto & Pak Budi kini sering main catur bareng di pos desa.'
+      : 'Pak Darto & Pak Budi masih saling diam soal batas pagar.'
+    : null;
 
   return (
     <div className="modal-backdrop" onClick={() => setModal(null)}>
@@ -99,6 +107,11 @@ export function NpcModal() {
               <div style={{ fontSize: 12, background: '#FFF5E1', padding: '7px 10px', borderRadius: 10, fontWeight: 700 }}>
                 Kisah pribadi: {activeNpc.personalProblem}
               </div>
+              {pagarNote && (activeNpc.id === 'darto' || activeNpc.id === 'budi') && (
+                <div style={{ fontSize: 12, background: flags.DAMAI_PAGAR ? '#EAF5E1' : '#FCECE8', padding: '7px 10px', borderRadius: 10, fontWeight: 700 }}>
+                  {pagarNote}
+                </div>
+              )}
               <p style={{ margin: '4px 0', fontSize: 13.5, fontWeight: 700 }}>"{activeNpc.weekendDialogue}"</p>
               <div style={{ display: 'grid', gap: 7 }}>
                 {activeNpc.weekendChoices.map((ch, idx) => (
@@ -116,25 +129,37 @@ export function NpcModal() {
               </div>
             </div>
           ) : (
-            NPCS.map((n) => (
-              <div key={n.id} className="sub-card">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-                  <div>
-                    <b style={{ fontFamily: 'var(--font-display)', fontSize: 14.5 }}>
-                      {n.emoji} {n.name}
-                    </b>
-                    <div style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 700 }}>{n.role}</div>
-                    <small style={{ fontSize: 11.5, color: '#8A5A3A', fontWeight: 800 }}>
-                      <Heart size={11} style={{ display: 'inline', marginRight: 3 }} />
-                      Kedekatan: {npcRelations[n.id] ?? 20}/100
-                    </small>
-                  </div>
-                  <button className="btn sm sage" onClick={() => setSelectedNpcId(n.id)}>
-                    Sapa
-                  </button>
+            <>
+              {pagarNote && (
+                <div className={`sub-card ${flags.DAMAI_PAGAR ? 'highlight' : ''}`} style={{ fontSize: 12.5, fontWeight: 700 }}>
+                  {pagarNote}
                 </div>
-              </div>
-            ))
+              )}
+              {NPCS.map((n) => (
+                <div key={n.id} className="sub-card">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                    <div>
+                      <b style={{ fontFamily: 'var(--font-display)', fontSize: 14.5 }}>
+                        {n.emoji} {n.name}
+                      </b>
+                      <div style={{ fontSize: 12, color: 'var(--muted)', fontWeight: 700 }}>{n.role}</div>
+                      {pagarNote && (n.id === 'darto' || n.id === 'budi') && (
+                        <div style={{ fontSize: 11.5, color: flags.DAMAI_PAGAR ? '#3F6D34' : '#9B4131', fontWeight: 700, marginTop: 2 }}>
+                          {flags.DAMAI_PAGAR ? 'Akur · Sering main catur bareng' : 'Masih saling diam soal pagar'}
+                        </div>
+                      )}
+                      <small style={{ fontSize: 11.5, color: '#8A5A3A', fontWeight: 800 }}>
+                        <Heart size={11} style={{ display: 'inline', marginRight: 3 }} />
+                        Kedekatan: {npcRelations[n.id] ?? 20}/100
+                      </small>
+                    </div>
+                    <button className="btn sm sage" onClick={() => setSelectedNpcId(n.id)}>
+                      Sapa
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </>
           )}
         </div>
       </div>
