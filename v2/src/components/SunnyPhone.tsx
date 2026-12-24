@@ -12,6 +12,8 @@ export function SunnyPhone() {
   const clockMinutes = useGameStore((s) => s.clockMinutes);
   const waMessages = useGameStore((s) => s.waMessages);
   const waMuted = useGameStore((s) => s.waMuted);
+  const waUnread = useGameStore((s) => s.waUnread);
+  const markWaRead = useGameStore((s) => s.markWaRead);
   const toggleWaMute = useGameStore((s) => s.toggleWaMute);
   const sendWaMessage = useGameStore((s) => s.sendWaMessage);
   const paySlips = useGameStore((s) => s.paySlips);
@@ -36,6 +38,12 @@ export function SunnyPhone() {
     if (waChannel === 'japri') return m.channel === 'japri' && m.japriNpcId === japriNpcId;
     return m.channel === waChannel;
   });
+
+  useEffect(() => {
+    if (activeModal === 'phone' && tab === 'wa' && waUnread > 0) {
+      markWaRead();
+    }
+  }, [activeModal, tab, waUnread, markWaRead]);
 
   useEffect(() => {
     if (scrollRef.current) {
@@ -125,8 +133,13 @@ export function SunnyPhone() {
               borderBottom: '1px solid #D8CEBF',
             }}
           >
-            <button className={`tab-btn ${tab === 'wa' ? 'active' : ''}`} onClick={() => setTab('wa')}>
+            <button
+              className={`tab-btn ${tab === 'wa' ? 'active' : ''}`}
+              style={{ position: 'relative' }}
+              onClick={() => setTab('wa')}
+            >
               Pesan
+              {waUnread > 0 && <span className="v2-tab-red-dot" aria-label={`${waUnread} pesan baru`}>{waUnread > 9 ? '9+' : waUnread}</span>}
             </button>
             <button className="tab-btn" onClick={() => setModal('budget')}>
               Kas

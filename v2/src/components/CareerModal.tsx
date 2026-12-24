@@ -106,7 +106,7 @@ export function CareerModal() {
                     <small>Skor kedatangan +1</small>
                   </button>
                   <button className="choice-btn" onClick={() => { setArriveChoice('telat'); setScore((s) => s - 1); }}>
-                    <strong>Terlambat 10 menit karena macet</strong>
+                    <strong>Terlambat 10 menit karena ban motor bocor di jalan desa</strong>
                     <small>Skor kedatangan -1</small>
                   </button>
                 </>

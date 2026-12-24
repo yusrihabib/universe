@@ -1,122 +1,146 @@
 import { useEffect, useState } from 'react';
+import { Heart, MessageCircle, X } from 'lucide-react';
 import { useGameStore } from '../store/useGameStore';
-import { openV1Panel } from '../bridge/v1Bridge';
+import { getV1WorldSnapshot } from '../bridge/v1Bridge';
 
-interface TourStepDef {
-  selector: string;
-  title: string;
-  desc: string;
-  v1Panel?: string;
-  v1PanelData?: string;
-  v2Modal?: 'budget' | 'missions' | 'furniture' | 'cooking' | 'career';
-  actionLabel?: string;
+const PREF_KEY = 'olu_v2_onboard_hints';
+
+function readSeen(): Record<string, boolean> {
+  try {
+    return JSON.parse(localStorage.getItem(PREF_KEY) || '{}') || {};
+  } catch {
+    return {};
+  }
 }
 
-const STEPS: TourStepDef[] = [
-  {
-    selector: '.v2-pill',
-    title: '1/4 · Hari, Waktu & Suasana Hati',
-    desc: 'Ketuk pil ini kapan saja untuk melihat empat suasana hati kalian dan jalan pintas aktivitas harian.',
-    actionLabel: 'Lihat Suasana Hati',
-  },
-  {
-    selector: '.v2-goal-card',
-    title: '2/4 · Tujuan Berikutnya',
-    desc: 'Satu langkah paling penting selalu tampil di sini. Ketuk tombol aksinya supaya tidak bingung harus ke mana.',
-  },
-  {
-    selector: 'button[aria-label="HP SunnyPhone"]',
-    title: '3/4 · HP (Pesan, Kas & Karier)',
-    desc: 'Buka HP untuk pesan warga, catatan uang bersama, tagihan bulanan, serta lamaran kerja.',
-    v1Panel: 'phone',
-    actionLabel: 'Buka HP',
-  },
-  {
-    selector: '.dock',
-    title: '4/4 · Menu Utama Desa',
-    desc: 'Gunakan menu bawah untuk Dunia, Jurnal cerita & dapur, Tas, Keluarga, serta HP. Furnitur dibeli setelah kalian berdua setuju.',
-  },
-];
+function saveSeen(map: Record<string, boolean>) {
+  try {
+    localStorage.setItem(PREF_KEY, JSON.stringify(map));
+  } catch {
+    // ignore storage limits
+  }
+}
 
+/**
+ * PROMPT 5: Replaces the old 4/5-step tutorial modal with:
+ * - Action-based movement nudge after Scene 1.1 (auto-hides on first drag/move)
+ * - First-night "Undang pasanganmu" card with WhatsApp share button after Scene 1.5
+ * - Single-sentence contextual unlock hints when each feature enters the story (Day 2, Day 3, Day 27)
+ */
 export function SpotlightTour() {
-  const step = useGameStore((s) => s.spotlightStep);
-  const nextSpotlight = useGameStore((s) => s.nextSpotlight);
-  const skipSpotlight = useGameStore((s) => s.skipSpotlight);
-  const setModal = useGameStore((s) => s.setModal);
+  const day = useGameStore((s) => s.day);
+  const completedSceneIds = useGameStore((s) => s.completedSceneIds);
+  const activeScene = useGameStore((s) => s.activeScene);
+  const activeModal = useGameStore((s) => s.activeModal);
+  const worldCode = useGameStore((s) => s.worldCode);
 
-  const [rect, setRect] = useState<DOMRect | null>(null);
+  const [seen, setSeen] = useState<Record<string, boolean>>(() => readSeen());
+  const [hasMoved, setHasMoved] = useState(false);
 
+  const markSeen = (key: string) => {
+    setSeen((prev) => {
+      if (prev[key]) return prev;
+      const next = { ...prev, [key]: true };
+      saveSeen(next);
+      return next;
+    });
+  };
+
+  // Detect player movement/drag to dismiss the movement nudge automatically
   useEffect(() => {
-    if (step < 0 || step >= STEPS.length) return;
-    const update = () => {
-      const el = document.querySelector(STEPS[step].selector);
-      if (el) setRect(el.getBoundingClientRect());
-      else setRect(null);
+    if (seen.move || hasMoved) return;
+    const onMove = () => {
+      setHasMoved(true);
+      markSeen('move');
     };
-    update();
-    const t = setTimeout(update, 180);
-    window.addEventListener('resize', update);
+    window.addEventListener('pointermove', onMove, { passive: true, once: true });
+    window.addEventListener('keydown', onMove, { once: true });
     return () => {
-      clearTimeout(t);
-      window.removeEventListener('resize', update);
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('keydown', onMove);
     };
-  }, [step]);
+  }, [seen.move, hasMoved]);
 
-  if (step < 0 || step >= STEPS.length) return null;
-  const cur = STEPS[step];
+  if (activeScene || activeModal) return null;
 
-  const pad = 6;
-  const ringStyle = rect
-    ? {
-        left: Math.max(4, rect.left - pad),
-        top: Math.max(4, rect.top - pad),
-        width: rect.width + pad * 2,
-        height: rect.height + pad * 2,
-      }
-    : { left: '50%', top: '40%', width: 0, height: 0 };
+  // 1) Action-based movement nudge right after opening the stuck door (Scene 1.1)
+  if (day === 1 && completedSceneIds.includes('1.1') && !completedSceneIds.includes('1.2') && !seen.move) {
+    return (
+      <div className="onboard-nudge" role="status" onClick={() => markSeen('move')}>
+        Geser layar atau sentuh analog untuk masuk ke rumah kosong.
+      </div>
+    );
+  }
 
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
-  const tipWidth = Math.min(340, vw - 24);
-  const placeAbove = rect ? rect.bottom > vh * 0.56 : false;
-  const tipLeft = rect
-    ? Math.max(12, Math.min(vw - tipWidth - 12, rect.left + rect.width / 2 - tipWidth / 2))
-    : Math.max(12, (vw - tipWidth) / 2);
-  const tipTop = rect
-    ? placeAbove
-      ? Math.max(12, rect.top - 186)
-      : Math.min(vh - 196, rect.bottom + 14)
-    : vh * 0.42;
+  // 2) First-night memory & "Undang Pasanganmu" WhatsApp share card after Scene 1.5
+  if (day === 1 && completedSceneIds.includes('1.5') && !seen.invite_h1) {
+    const snap = getV1WorldSnapshot();
+    const code = worldCode || snap?.code || '';
+    const link = `https://yusrihabib.github.io/universe/${code ? `?code=${encodeURIComponent(code)}` : ''}`;
+    const msg = encodeURIComponent(
+      `Sayang, malam pertama di rumah kecil kita di Our Little Universe udah tersimpan! Yuk masuk bareng lewat link ini${code ? ` (kode: ${code})` : ''}:\n${link}`
+    );
+    const waUrl = `https://wa.me/?text=${msg}`;
 
-  return (
-    <div className="v2-spotlight-overlay" role="dialog" aria-label="Panduan Visual Interaktif">
-      <div className="v2-spotlight-ring" style={ringStyle} />
-      <div className="v2-spotlight-tip" style={{ left: tipLeft, top: tipTop }}>
-        <h4>{cur.title}</h4>
-        <p>{cur.desc}</p>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-          <button className="btn ghost sm" onClick={skipSpotlight}>
-            Lewati
-          </button>
-          <div style={{ display: 'flex', gap: 6 }}>
-            {cur.actionLabel && (
-              <button
-                className="btn sm gold"
-                onClick={() => {
-                  skipSpotlight();
-                  if (cur.v1Panel) openV1Panel(cur.v1Panel, cur.v1PanelData);
-                  else if (cur.v2Modal) setModal(cur.v2Modal);
-                }}
-              >
-                {cur.actionLabel}
-              </button>
-            )}
-            <button className="btn primary sm" onClick={nextSpotlight}>
-              {step === STEPS.length - 1 ? 'Siap Bermain!' : 'Lanjut →'}
+    return (
+      <div className="modal-backdrop" onClick={() => markSeen('invite_h1')}>
+        <div className="modal-card invite-card" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Undang pasanganmu">
+          <div className="modal-head">
+            <h3>
+              <Heart size={18} /> Kenangan Pertama Tersimpan
+            </h3>
+            <button className="btn icon-close" onClick={() => markSeen('invite_h1')} aria-label="Tutup">
+              <X size={18} />
             </button>
+          </div>
+          <div className="modal-body" style={{ textAlign: 'center' }}>
+            <p style={{ margin: 0, fontSize: 14, fontWeight: 700, color: 'var(--muted)', lineHeight: 1.5 }}>
+              Malam pertama di rumah kontrakan selesai! Ajak pasanganmu bergabung supaya cerita berikutnya bisa dipilih berdua.
+            </p>
+            {code && (
+              <div className="sub-card" style={{ background: '#FFF6E5', fontSize: 13.5, fontWeight: 800 }}>
+                Kode Rumah: <span style={{ color: 'var(--terracotta)', letterSpacing: 1 }}>{code}</span>
+              </div>
+            )}
+            <div style={{ display: 'grid', gap: 8 }}>
+              <a
+                className="btn sage full"
+                href={waUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => markSeen('invite_h1')}
+                style={{ textDecoration: 'none' }}
+              >
+                <MessageCircle size={16} /> Undang lewat WhatsApp
+              </a>
+              <button className="btn ghost full" onClick={() => markSeen('invite_h1')}>
+                Nanti saja
+              </button>
+            </div>
           </div>
         </div>
       </div>
-    </div>
-  );
+    );
+  }
+
+  // 3) Single-sentence progressive unlock hints (max 1 line, shown once per milestone day)
+  const hint =
+    day === 2 && !seen.hint_hp
+      ? { key: 'hint_hp', text: 'HP sudah aktif — buka untuk membaca sambutan grup warga.' }
+      : day === 3 && !seen.hint_career
+      ? { key: 'hint_career', text: 'Menu Karier terbuka — kirim CV dari HP untuk mulai bekerja.' }
+      : day === 27 && !seen.hint_cook
+      ? { key: 'hint_cook', text: 'Dapur siap dipakai — ketuk kompor atau Dapur di Jurnal untuk masak perdana.' }
+      : null;
+
+  if (hint) {
+    return (
+      <div className="onboard-nudge" role="status" onClick={() => markSeen(hint.key)}>
+        <span>{hint.text}</span>
+        <X size={14} style={{ flexShrink: 0, opacity: 0.8 }} />
+      </div>
+    );
+  }
+
+  return null;
 }

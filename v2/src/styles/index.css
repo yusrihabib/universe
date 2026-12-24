@@ -1338,3 +1338,98 @@ body:has(#root .hud .panel-wrap) #root .hud .br {
   flex-direction: column;
   overflow: hidden;
 }
+
+/* ================= WA Red Circular Notification Badges ================= */
+#root .hud button[aria-label="HP SunnyPhone"] .badge,
+#root .phone-frame .phone-app .badge,
+#root .phone-frame .wa-unread,
+#root .v2-wa-red-badge,
+#root .v2-hp-red-badge {
+  background: #E53935 !important;
+  color: #FFFFFF !important;
+  border: 2px solid #FFFFFF !important;
+  border-radius: 999px !important;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  font-size: 11px !important;
+  font-weight: 900 !important;
+  line-height: 16px !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(183, 28, 28, 0.45);
+  font-style: normal;
+  pointer-events: none;
+}
+
+#root .hud button[aria-label="HP SunnyPhone"] {
+  position: relative;
+}
+
+#root .v2-hp-red-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  z-index: 4;
+}
+
+#root .phone-frame .phone-app {
+  position: relative;
+}
+
+#root .v2-wa-red-badge {
+  position: absolute;
+  top: -2px;
+  right: 4px;
+  z-index: 5;
+}
+
+#v2-root .v2-tab-red-dot {
+  position: absolute;
+  top: -4px;
+  right: -2px;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #E53935;
+  color: #FFFFFF;
+  border: 1.5px solid #FFFFFF;
+  font-size: 10px;
+  font-weight: 900;
+  line-height: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 5px rgba(183, 28, 28, 0.4);
+}
+
+/* ================= PROMPT 5: Subtle Single-Sentence Onboarding Nudge ================= */
+#v2-root .onboard-nudge {
+  position: fixed;
+  bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  left: 12px;
+  right: 76px;
+  width: fit-content;
+  max-width: min(320px, calc(100vw - 88px));
+  margin: 0 auto;
+  z-index: 40;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(61, 39, 25, 0.92);
+  color: #FFFBF2;
+  border: 1.5px solid rgba(247, 212, 122, 0.85);
+  border-radius: 14px;
+  padding: 8px 12px;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+  cursor: pointer;
+}
+
+#v2-root .invite-card {
+  max-width: 340px;
+}

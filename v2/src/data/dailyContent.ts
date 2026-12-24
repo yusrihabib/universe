@@ -109,7 +109,7 @@ export const AFTER_WORK_VARIATIONS: AfterWorkVariation[] = [
     id: 'aw_buruk_4',
     condition: 'buruk',
     lines: [
-      { speaker: 'suami', text: 'Macetnya tadi ampun, badan pegal semua.' },
+      { speaker: 'suami', text: 'Jalan desa tadi becek banget, badan pegal semua.' },
       { speaker: 'istri', text: 'Mau dipijitin pundaknya sebentar habis mandi?' },
     ],
     choices: [

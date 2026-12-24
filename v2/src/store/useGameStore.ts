@@ -1412,7 +1412,8 @@ export const useGameStore = create<GameStore>((set, get) => ({
             } else {
               s.npcRelations.darto = clamp((s.npcRelations.darto ?? 20) + 5);
             }
-            if (!s.spotlightDone) s.spotlightStep = 0;
+            s.spotlightDone = true;
+            s.spotlightStep = -1;
             break;
 
           case '1.2':

@@ -48,6 +48,7 @@ export default function App() {
   const activeModal = useGameStore((s) => s.activeModal);
   const activeScene = useGameStore((s) => s.activeScene);
   const toast = useGameStore((s) => s.toast);
+  const waUnread = useGameStore((s) => s.waUnread);
 
   const advancePhase = useGameStore((s) => s.advancePhase);
   const sleepNextDay = useGameStore((s) => s.sleepNextDay);
@@ -57,6 +58,7 @@ export default function App() {
   const doRoleMissionAction = useGameStore((s) => s.doRoleMissionAction);
   const setModal = useGameStore((s) => s.setModal);
   const clearToast = useGameStore((s) => s.clearToast);
+  const markWaRead = useGameStore((s) => s.markWaRead);
   const resetSave = useGameStore((s) => s.resetSave);
 
   // Subscribe to v1 bridge so v2 overlay activates ONLY when inside the live v1 3D world!
@@ -199,6 +201,66 @@ export default function App() {
     const t = setTimeout(clearToast, 2200);
     return () => clearTimeout(t);
   }, [toast, clearToast]);
+
+  // Keep bright red circular notification dot synced on HP icon & SunnyPhone WA tile
+  useEffect(() => {
+    if (!inV1Game) return;
+    const root = document.getElementById('root');
+    if (!root) return;
+
+    const labelText = waUnread > 9 ? '9+' : String(waUnread);
+    const syncRedBadges = () => {
+      // 1) Floating HP SunnyPhone button
+      const hpBtn = root.querySelector('button[aria-label="HP SunnyPhone"]');
+      if (hpBtn) {
+        const existingV1 = hpBtn.querySelector(':scope > .badge');
+        let ours = hpBtn.querySelector(':scope > .v2-hp-red-badge') as HTMLElement | null;
+        if (waUnread > 0 && !existingV1) {
+          if (!ours) {
+            ours = document.createElement('i');
+            ours.className = 'v2-hp-red-badge';
+            ours.setAttribute('aria-label', `${waUnread} pesan WA baru`);
+            hpBtn.appendChild(ours);
+          }
+          if (ours.textContent !== labelText) ours.textContent = labelText;
+        } else if (ours) {
+          ours.remove();
+        }
+      }
+
+      // 2) WA Sunny app icon inside v1 SunnyPhone home screen
+      const apps = root.querySelectorAll('.phone-frame .phone-app');
+      apps.forEach((appBtn) => {
+        const title = appBtn.querySelector('b')?.textContent?.trim() ?? '';
+        if (title !== 'WA Sunny') return;
+        const existingV1 = appBtn.querySelector(':scope > .badge');
+        let ours = appBtn.querySelector(':scope > .v2-wa-red-badge') as HTMLElement | null;
+        if (waUnread > 0 && !existingV1) {
+          if (!ours) {
+            ours = document.createElement('i');
+            ours.className = 'v2-wa-red-badge';
+            ours.setAttribute('aria-label', `${waUnread} pesan WA baru`);
+            appBtn.appendChild(ours);
+          }
+          if (ours.textContent !== labelText) ours.textContent = labelText;
+        } else if (ours) {
+          ours.remove();
+        }
+        if (!(appBtn as HTMLElement).dataset.v2WaHooked) {
+          (appBtn as HTMLElement).dataset.v2WaHooked = '1';
+          appBtn.addEventListener('click', () => markWaRead());
+        }
+      });
+    };
+
+    syncRedBadges();
+    const mo = new MutationObserver(syncRedBadges);
+    mo.observe(root, { childList: true, subtree: true });
+    return () => {
+      mo.disconnect();
+      root.querySelectorAll('.v2-hp-red-badge, .v2-wa-red-badge').forEach((el) => el.remove());
+    };
+  }, [inV1Game, waUnread, markWaRead]);
 
   // Do NOT interfere with Title Screen or Character Creator
   if (!inV1Game) return null;
