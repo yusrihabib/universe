@@ -180,7 +180,7 @@ export function Season2Modals() {
                 Lanjut Mode Bebas di Sunnyvale
               </button>
               <button className="btn sm" onClick={resetSave}>
-                Reset
+                Reset Preferensi
               </button>
             </div>
           </div>

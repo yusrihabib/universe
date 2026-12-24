@@ -1,7 +1,41 @@
+import type { DayPhase, Emotions, HouseState, MissionItem, PendingFurnitureProposal, PiggyBanks, StoryFlags, WaMessage } from '../types/game';
+
+export interface SharedV2State {
+  schemaVersion: number;
+  season: 1 | 2;
+  chapter: number;
+  day: number;
+  phase: DayPhase;
+  completedSceneIds: string[];
+  flags: StoryFlags;
+  loveCoins: number;
+  emotions: { suami: Emotions; istri: Emotions };
+  missions: MissionItem[];
+  piggyBank: Partial<PiggyBanks>;
+  npcRelations: Record<string, number>;
+  furnitureProposals: PendingFurnitureProposal[];
+  waMessages: WaMessage[];
+  house: Partial<HouseState>;
+  season1Completed?: boolean;
+  season2Completed?: boolean;
+}
+
+interface V1WorldStoreState {
+  code: string;
+  family: { coins: number; goals: Array<{ id: string; name: string; goal: number }> };
+  clock: { min: number; at: number };
+  tx: Array<{ id: string; by: string; n: number; why: string; day: number; fam?: boolean }>;
+  members?: Record<string, { nick: string; name: string; coins: number }>;
+  v2?: SharedV2State | null;
+}
+
 interface V1Bridge {
   H: { getState: () => { screen: string; panel: string | null }; subscribe: (fn: () => void) => () => void };
-  V: { getState: () => { code: string; members: Record<string, { nick: string; name: string; coins: number }> }; subscribe: (fn: () => void) => () => void };
-  cj: { getState: () => { id: string; me: { id: string; nick: string; name: string; coins: number } | null }; subscribe: (fn: () => void) => () => void };
+  V: { getState: () => V1WorldStoreState; subscribe: (fn: () => void) => () => void };
+  cj: {
+    getState: () => { id: string; me: { id: string; nick: string; name: string; coins: number; look?: { role?: 'suami' | 'istri'; hijab?: boolean; outfit?: string } } | null };
+    subscribe: (fn: () => void) => () => void;
+  };
   lj: { getState: () => { partner: { nick: string; name: string } | null }; subscribe: (fn: () => void) => () => void };
   Y: (op: Record<string, unknown>, cb?: (ok: boolean) => void) => void;
   U: (msg: string, icon?: string) => void;
@@ -18,6 +52,38 @@ export function getV1Bridge(): V1Bridge | null {
   return window.__OLU_BRIDGE__ ?? null;
 }
 
+export function phaseFromClockMin(min: number): DayPhase {
+  const hour = (((min % 1440) + 1440) % 1440) / 60;
+  if (hour < 7) return 'pagi';
+  if (hour < 8) return 'berangkat';
+  if (hour < 16) return 'kerja';
+  if (hour < 17) return 'pulang';
+  if (hour < 21) return 'sore';
+  return 'malam';
+}
+
+export function dayFromClockMin(min: number): number {
+  return Math.max(1, Math.floor(min / 1440) + 1);
+}
+
+export function getV1WorldSnapshot() {
+  const b = getV1Bridge();
+  if (!b) return null;
+  const v = b.V.getState();
+  const me = b.cj.getState().me;
+  const clockMin = typeof v.clock?.min === 'number' ? v.clock.min : 510;
+  return {
+    code: v.code || '',
+    familyCoins: typeof v.family?.coins === 'number' ? v.family.coins : 0,
+    personalCoins: typeof me?.coins === 'number' ? me.coins : 0,
+    clockMin,
+    day: dayFromClockMin(clockMin),
+    phase: phaseFromClockMin(clockMin),
+    v2: v.v2 ?? null,
+    tx: v.tx ?? [],
+  };
+}
+
 const FURNITURE_TO_V1_PLACEMENT: Record<string, { id: string; type: string; x: number; z: number; rot?: number }> = {
   sofa_awan: { id: 'v2_sofa_awan', type: 'sofa_awan', x: -4.25, z: 2.5, rot: 0 },
   meja_makan: { id: 'v2_meja_makan', type: 'meja_makan', x: 4, z: 2.25, rot: 0 },
@@ -29,39 +95,76 @@ const FURNITURE_TO_V1_PLACEMENT: Record<string, { id: string; type: string; x: n
   kursi_goyang: { id: 'v2_kursi_goyang', type: 'kursi_goyang', x: 6.25, z: 2.5, rot: 3 },
 };
 
-export function syncV2MoneyToV1(jointMoney: number, personalMoney = 0) {
+/**
+ * Send money changes ONLY as deltas logged into `doc.tx`.
+ * Never overwrites `family.coins` or `member.coins`!
+ */
+export function applyV1MoneyDelta(opts: {
+  familyCoinsDelta?: number;
+  coinsDelta?: number;
+  reason: string;
+}) {
   const b = getV1Bridge();
   if (!b || b.H.getState().screen !== 'game') return;
-  b.Y({ t: 'v2Patch', setFamilyCoins: jointMoney, setCoins: personalMoney });
-}
-
-export function clearV1PurchaseHistoryForWorld(worldCode: string) {
-  if (!worldCode) return;
-  try {
-    localStorage.setItem(`olu:ewallet:${worldCode}`, JSON.stringify({ dana: 0, gopay: 0, logs: [] }));
-    localStorage.setItem(`olu:shoppy:${worldCode}`, JSON.stringify([]));
-    const keysToRemove: string[] = [];
-    for (let i = 0; i < localStorage.length; i++) {
-      const k = localStorage.key(i);
-      if (k && k.startsWith(`olu:bills:${worldCode}:`)) keysToRemove.push(k);
-    }
-    for (const k of keysToRemove) localStorage.removeItem(k);
-  } catch {
-    // ignore storage errors
-  }
-}
-
-export function syncEmptyDay1HouseToV1(worldCode = '') {
-  const b = getV1Bridge();
-  if (!b || b.H.getState().screen !== 'game') return;
-  clearV1PurchaseHistoryForWorld(worldCode || b.V.getState().code);
+  const fDelta = opts.familyCoinsDelta ? Math.round(opts.familyCoinsDelta) : 0;
+  const pDelta = opts.coinsDelta ? Math.round(opts.coinsDelta) : 0;
+  if (!fDelta && !pDelta) return;
   b.Y({
     t: 'v2Patch',
-    clearToEmptyHouse: true,
-    clearHistory: true,
-    setFamilyCoins: 1000000,
-    setCoins: 0,
+    ...(fDelta ? { familyCoinsDelta: fDelta } : {}),
+    ...(pDelta ? { coinsDelta: pDelta } : {}),
+    reason: opts.reason.slice(0, 60),
   });
+}
+
+/**
+ * Push compact v2 story state patch into the shared world doc (`doc.v2`),
+ * optionally advancing the shared 3D world clock (`doc.clock.min`).
+ * Keeps payload strictly below the Supabase Edge Function 16 KB limit.
+ */
+export function pushV2StateToV1(patch: Partial<SharedV2State>, setClockMin?: number) {
+  const b = getV1Bridge();
+  if (!b || b.H.getState().screen !== 'game') return;
+
+  const slimPatch: Record<string, unknown> = { ...patch };
+  if (Array.isArray(patch.waMessages)) {
+    slimPatch.waMessages = patch.waMessages.slice(-20).map((m) => ({
+      id: m.id,
+      sender: m.sender,
+      senderId: m.senderId,
+      text: m.text.slice(0, 180),
+      channel: m.channel,
+      day: m.day,
+      time: m.time,
+      ...(m.isSystem ? { isSystem: true } : {}),
+      ...(m.japriNpcId ? { japriNpcId: m.japriNpcId } : {}),
+      ...(m.sticker ? { sticker: m.sticker } : {}),
+    }));
+  }
+  if (Array.isArray(patch.missions)) {
+    slimPatch.missions = patch.missions.slice(0, 20);
+  }
+  if (Array.isArray(patch.furnitureProposals)) {
+    slimPatch.furnitureProposals = patch.furnitureProposals.slice(0, 10);
+  }
+
+  const op: Record<string, unknown> = { t: 'v2State', patch: slimPatch };
+  if (typeof setClockMin === 'number' && Number.isFinite(setClockMin)) {
+    op.setClockMin = Math.round(setClockMin);
+  }
+
+  // Respect Supabase Edge Function 16 KB limit
+  try {
+    const size = JSON.stringify(op).length;
+    if (size > 14000) {
+      delete slimPatch.waMessages;
+      delete slimPatch.missions;
+    }
+  } catch {
+    return;
+  }
+
+  b.Y(op);
 }
 
 export function syncV2KitchenToV1() {

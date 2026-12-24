@@ -25,8 +25,19 @@ import { FURNITURE_MAP } from '../data/furniture';
 import { getRankSalary, OFFICE_EVENTS, WORKPLACE_MAP } from '../data/jobs';
 import { NPCS } from '../data/npcs';
 import { RECIPE_MAP } from '../data/recipes';
+import {
+  applyV1MoneyDelta,
+  dayFromClockMin,
+  getV1WorldSnapshot,
+  phaseFromClockMin,
+  pushV2StateToV1,
+  type SharedV2State,
+} from '../bridge/v1Bridge';
 
-const SAVE_KEY = 'olu_v2_save_s1';
+const SAVE_KEY = 'olu_v2_save_s1'; // Read-only legacy migration key
+const PREFS_KEY = 'olu_v2_prefs';  // Device-only preferences (spotlight, role lock, UI)
+let _hydratingFromWorld = false;
+let _lastPushedKey = '';
 
 const clamp = (v: number, min = 0, max = 100) => Math.max(min, Math.min(max, Math.round(v)));
 
@@ -253,26 +264,72 @@ function makeFreshState(
   };
 }
 
-function loadSaved(): SaveState {
+function loadPrefs(): { spotlightDone?: boolean; lockedRole?: Role } {
+  try {
+    const raw = localStorage.getItem(PREFS_KEY);
+    if (!raw) return {};
+    return JSON.parse(raw) as { spotlightDone?: boolean; lockedRole?: Role };
+  } catch {
+    return {};
+  }
+}
+
+function savePrefs(prefs: { spotlightDone?: boolean; lockedRole?: Role }) {
+  try {
+    const prev = loadPrefs();
+    localStorage.setItem(PREFS_KEY, JSON.stringify({ ...prev, ...prefs }));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function loadLegacySaveForWorld(worldCode: string): SaveState | null {
   try {
     const raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) return makeFreshState();
+    if (!raw) return null;
     const parsed = JSON.parse(raw) as SaveState;
-    if (parsed && parsed.version === 2) {
-      const base = makeFreshState();
-      return {
-        ...base,
-        ...parsed,
-        suami: { ...base.suami, ...parsed.suami, personalMoney: parsed.suami?.personalMoney ?? 0 },
-        istri: { ...base.istri, ...parsed.istri, personalMoney: parsed.istri?.personalMoney ?? 0 },
-        ledger: Array.isArray(parsed.ledger) ? parsed.ledger : [],
-        toast: null,
-      };
+    if (parsed && parsed.version === 2 && (!worldCode || parsed.worldCode === worldCode)) {
+      return parsed;
     }
   } catch {
     // ignore corrupt save
   }
-  return makeFreshState();
+  return null;
+}
+
+function loadSaved(): SaveState {
+  const base = makeFreshState();
+  const prefs = loadPrefs();
+  if (prefs.lockedRole === 'suami' || prefs.lockedRole === 'istri') {
+    base.activeRole = prefs.lockedRole;
+  }
+  if (prefs.spotlightDone) base.spotlightDone = true;
+  return base;
+}
+
+function toSharedV2(state: SaveState | GameStore): Partial<SharedV2State> {
+  return {
+    schemaVersion: 2,
+    season: state.season === 2 ? 2 : 1,
+    chapter: state.chapter,
+    day: state.day,
+    phase: state.phase,
+    completedSceneIds: state.completedSceneIds,
+    flags: state.flags,
+    loveCoins: state.loveCoins,
+    emotions: {
+      suami: { ...state.suami.emotions },
+      istri: { ...state.istri.emotions },
+    },
+    missions: state.missions,
+    piggyBank: { ...state.piggyBanks },
+    npcRelations: { ...state.npcRelations },
+    furnitureProposals: state.pendingFurniture ? [state.pendingFurniture] : [],
+    waMessages: state.waMessages.slice(-20),
+    house: { ...state.house },
+    season1Completed: state.season1Completed,
+    ...(state.season2Completed ? { season2Completed: true } : {}),
+  };
 }
 
 function cloneState(prev: GameStore | SaveState): SaveState {
@@ -284,15 +341,20 @@ function cloneState(prev: GameStore | SaveState): SaveState {
 }
 
 function persist(state: SaveState | GameStore) {
-  try {
-    const clean: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(state)) {
-      if (typeof v !== 'function' && k !== 'toast') clean[k] = v;
-    }
-    localStorage.setItem(SAVE_KEY, JSON.stringify(clean));
-  } catch {
-    // ignore storage quota errors
-  }
+  // 1. Save ONLY device preferences in localStorage
+  savePrefs({
+    spotlightDone: !!state.spotlightDone,
+    lockedRole: state.activeRole,
+  });
+
+  // 2. Push compact story state + world clock to the shared world doc (never echo back during hydration)
+  if (_hydratingFromWorld || !state.worldCode) return;
+  const patch = toSharedV2(state);
+  const clockMin = (Math.max(1, state.day) - 1) * 1440 + Math.round(state.clockMinutes ?? 420);
+  const sig = JSON.stringify({ w: state.worldCode, c: state.chapter, d: state.day, p: state.phase, m: clockMin, s: state.completedSceneIds.length, lc: state.loveCoins, f: state.flags, wa: state.waMessages.length, em: patch.emotions, hs: state.house, fp: !!state.pendingFurniture, s1: state.season1Completed, s2: state.season2Completed });
+  if (sig === _lastPushedKey) return;
+  _lastPushedKey = sig;
+  pushV2StateToV1(patch, clockMin);
 }
 
 let toastSeq = 1;
@@ -304,17 +366,22 @@ function addLedger(
   category: BudgetEntry['category']
 ) {
   if (!amount) return;
-  s.money += amount;
+  const delta = Math.round(amount);
+  s.money = Math.max(0, s.money + delta);
   s.ledger = [
     {
       id: `tx_${s.day}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       day: s.day,
       label,
-      amount,
+      amount: delta,
       category,
     },
     ...s.ledger,
   ].slice(0, 120);
+  // Single source of truth: send money changes as DELTA logged to shared `doc.tx`!
+  if (!_hydratingFromWorld) {
+    applyV1MoneyDelta({ familyCoinsDelta: delta, reason: label });
+  }
 }
 
 function modEmotions(
@@ -705,6 +772,7 @@ interface GameActions {
   transferMoney: (from: 'bersama' | Role, to: 'bersama' | Role, amount: number) => void;
   clearPurchaseHistory: () => void;
   initFreshWorld: (worldCode: string, role: Role, playerNick: string, partnerNick?: string) => void;
+  hydrateFromSharedWorld: (role: Role, playerNick: string, partnerNick?: string) => void;
 
   // WA Sunny
   sendWaMessage: (text: string, channel: 'warga' | 'pasangan' | 'japri', japriNpcId?: string, sticker?: string) => void;
@@ -778,8 +846,19 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
 
   resetSave: () => {
-    localStorage.removeItem(SAVE_KEY);
-    set(makeFreshState());
+    try {
+      localStorage.removeItem(PREFS_KEY);
+    } catch {
+      // ignore
+    }
+    const snap = getV1WorldSnapshot();
+    const cur = get();
+    if (snap && snap.code) {
+      get().hydrateFromSharedWorld(cur.activeRole, cur[cur.activeRole].name);
+      set({ toast: { id: ++toastSeq, text: 'Preferensi perangkat direset. Data dunia bersama tetap aman!', tone: 'good' } });
+    } else {
+      set({ spotlightDone: false, spotlightStep: -1, toast: { id: ++toastSeq, text: 'Preferensi perangkat direset.', tone: 'good' } });
+    }
   },
 
   startSpotlight: () => set({ spotlightStep: 0, activeModal: null }),
@@ -2551,16 +2630,24 @@ export const useGameStore = create<GameStore>((set, get) => ({
       }
       setBal(from, getBal(from) - amt);
       setBal(to, getBal(to) + amt);
+      const trLabel = `Transfer ${labelOf(from)} → ${labelOf(to)}`;
       s.ledger = [
         {
           id: `tx_tr_${s.day}_${Date.now()}`,
           day: s.day,
-          label: `Transfer ${labelOf(from)} → ${labelOf(to)}`,
+          label: trLabel,
           amount: amt,
           category: 'kejadian' as const,
         },
         ...s.ledger,
       ].slice(0, 120);
+      if (!_hydratingFromWorld) {
+        const familyCoinsDelta = (to === 'bersama' ? amt : 0) - (from === 'bersama' ? amt : 0);
+        const coinsDelta = (to === s.activeRole ? amt : 0) - (from === s.activeRole ? amt : 0);
+        if (familyCoinsDelta || coinsDelta) {
+          applyV1MoneyDelta({ familyCoinsDelta, coinsDelta, reason: trLabel });
+        }
+      }
       s.toast = { id: ++toastSeq, text: `Transfer ${formatRp(amt)} dari ${labelOf(from)} ke ${labelOf(to)} berhasil!`, tone: 'good' };
       persist(s);
       return s;
@@ -2568,34 +2655,135 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
 
   clearPurchaseHistory: () => {
-    set((prev) => {
-      const s: SaveState = cloneState(prev);
-      s.ledger = [];
-      s.paySlips = [];
-      s.toast = { id: ++toastSeq, text: 'Semua riwayat pembelian berhasil dibersihkan dari nol!', tone: 'good' };
-      persist(s);
-      return s;
-    });
+    set((prev) => ({
+      ...prev,
+      toast: {
+        id: ++toastSeq,
+        text: 'Riwayat transaksi dunia bersama dilindungi agar catatan keuangan tidak hilang.',
+        tone: 'info',
+      },
+    }));
   },
 
   initFreshWorld: (worldCode, role, playerNick, partnerNick) => {
-    const fresh = makeFreshState(
+    // Safe entry: never wipes the world! Reads existing shared world state & money first.
+    get().hydrateFromSharedWorld(role, playerNick, partnerNick);
+    const cur = get();
+    if (!cur.worldCode && worldCode) {
+      set({ worldCode });
+    }
+  },
+
+  hydrateFromSharedWorld: (role, playerNick, partnerNick) => {
+    const snap = getV1WorldSnapshot();
+    if (!snap || !snap.code) return;
+
+    const prev = get();
+    const sameWorld = prev.worldCode === snap.code;
+    const base = sameWorld ? cloneState(prev) : makeFreshState(
       role === 'suami' ? playerNick || 'Aa' : partnerNick || 'Aa',
       role === 'istri' ? playerNick || 'Neng' : partnerNick || 'Neng',
       role,
       'solo'
     );
-    fresh.worldCode = worldCode;
-    fresh.started = true;
-    fresh.money = 1000000;
-    fresh.suami.personalMoney = 0;
-    fresh.istri.personalMoney = 0;
-    fresh.ledger = [];
-    fresh.paySlips = [];
-    const s11 = buildStoryScene('1.1', fresh);
-    if (s11) fresh.activeScene = s11;
-    persist(fresh);
-    set(fresh);
+
+    const prefs = loadPrefs();
+    base.worldCode = snap.code;
+    base.started = true;
+    base.playMode = 'solo';
+    base.activeRole = role;
+    if (prefs.spotlightDone) base.spotlightDone = true;
+
+    // One-time safe migration from legacy localStorage save ONLY if server/doc has no v2 yet!
+    const shared = snap.v2;
+    const legacy = !shared && !sameWorld ? loadLegacySaveForWorld(snap.code) : null;
+    const src = shared ?? legacy;
+
+    if (src) {
+      if (typeof src.season === 'number') base.season = src.season as 1 | 2;
+      if (typeof src.chapter === 'number') base.chapter = src.chapter;
+      if (Array.isArray(src.completedSceneIds)) {
+        base.completedSceneIds = Array.from(new Set([...base.completedSceneIds, ...src.completedSceneIds]));
+      }
+      if (src.flags && typeof src.flags === 'object') {
+        base.flags = { ...base.flags, ...src.flags };
+      }
+      if (typeof src.loveCoins === 'number') base.loveCoins = src.loveCoins;
+      if (Array.isArray(src.missions) && src.missions.length > 0) base.missions = src.missions;
+      if (src.npcRelations && typeof src.npcRelations === 'object') {
+        base.npcRelations = { ...base.npcRelations, ...src.npcRelations };
+      }
+      if (Array.isArray(src.waMessages) && src.waMessages.length > 0) base.waMessages = src.waMessages;
+      if (src.house && typeof src.house === 'object') {
+        base.house = {
+          ...base.house,
+          ...src.house,
+          furnitureOwned: Array.from(new Set([...(base.house.furnitureOwned ?? []), ...(src.house.furnitureOwned ?? [])])),
+        };
+      }
+      if (typeof src.season1Completed === 'boolean') base.season1Completed = src.season1Completed;
+      if (typeof src.season2Completed === 'boolean') base.season2Completed = src.season2Completed;
+      if (shared) {
+        if (shared.emotions?.suami) base.suami.emotions = { ...base.suami.emotions, ...shared.emotions.suami };
+        if (shared.emotions?.istri) base.istri.emotions = { ...base.istri.emotions, ...shared.emotions.istri };
+        if (shared.piggyBank) base.piggyBanks = { ...base.piggyBanks, ...shared.piggyBank };
+        base.pendingFurniture = shared.furnitureProposals?.[0] ?? null;
+      } else if (legacy) {
+        if (legacy.suami?.emotions) base.suami.emotions = { ...base.suami.emotions, ...legacy.suami.emotions };
+        if (legacy.istri?.emotions) base.istri.emotions = { ...base.istri.emotions, ...legacy.istri.emotions };
+        if (legacy.piggyBanks) base.piggyBanks = { ...base.piggyBanks, ...legacy.piggyBanks };
+        if (legacy.pendingFurniture) base.pendingFurniture = legacy.pendingFurniture;
+      }
+    }
+
+    // SINGLE SOURCE OF TRUTH: money & clock ALWAYS come from shared world doc!
+    base.money = snap.familyCoins;
+    if (role === 'istri') {
+      base.istri.name = playerNick || base.istri.name;
+      base.istri.personalMoney = snap.personalCoins;
+      if (partnerNick) base.suami.name = partnerNick;
+    } else {
+      base.suami.name = playerNick || base.suami.name;
+      base.suami.personalMoney = snap.personalCoins;
+      if (partnerNick) base.istri.name = partnerNick;
+    }
+
+    // Mirror shared world `doc.tx` into ledger (newest first)
+    if (Array.isArray(snap.tx)) {
+      base.ledger = [...snap.tx]
+        .reverse()
+        .map((t) => ({
+          id: t.id,
+          day: t.day,
+          label: t.why || 'Transaksi',
+          amount: t.n,
+          category: 'kejadian' as const,
+        }));
+    }
+
+    // UNIFIED CLOCK & DAY: follow shared world `doc.clock.min`!
+    base.day = dayFromClockMin(snap.clockMin);
+    base.clockMinutes = Math.floor(((snap.clockMin % 1440) + 1440) % 1440);
+    base.phase = phaseFromClockMin(snap.clockMin);
+
+    // Start Scene 1.1 ONLY if not completed yet (never wipes house or money!)
+    if (!base.completedSceneIds.includes('1.1') && !base.activeScene) {
+      const s11 = buildStoryScene('1.1', base);
+      if (s11) base.activeScene = s11;
+    }
+
+    _hydratingFromWorld = true;
+    try {
+      set(base);
+    } finally {
+      _hydratingFromWorld = false;
+    }
+
+    // If legacy localStorage was migrated to a world that had no doc.v2 yet, push it once!
+    if (!shared && legacy) {
+      _lastPushedKey = '';
+      persist(base);
+    }
   },
 
   depositPiggyBank: (which, amount) => {

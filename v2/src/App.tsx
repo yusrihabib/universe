@@ -18,13 +18,11 @@ import { formatRp, getCalendarInfo, useGameStore } from './store/useGameStore';
 import {
   getV1Bridge,
   openV1Panel,
-  syncEmptyDay1HouseToV1,
   syncV2FurnitureToV1,
   syncV2KitchenToV1,
-  syncV2MoneyToV1,
   syncV2YardToV1,
 } from './bridge/v1Bridge';
-import { CHAPTERS_ALL, buildStoryScene } from './data/chapters';
+import { CHAPTERS_ALL } from './data/chapters';
 import { StoryModal } from './components/StoryModal';
 import { SpotlightTour } from './components/SpotlightTour';
 import { SunnyPhone } from './components/SunnyPhone';
@@ -76,6 +74,7 @@ export default function App() {
   useEffect(() => {
     let unsubH: (() => void) | null = null;
     let unsubCj: (() => void) | null = null;
+    let unsubV: (() => void) | null = null;
     const attach = () => {
       const b = getV1Bridge();
       if (!b) return false;
@@ -88,16 +87,21 @@ export default function App() {
         } | null;
         const partner = b.lj.getState().partner;
         const worldCode = b.V.getState().code;
-        if (!me) return;
+        if (!me || !worldCode) return;
 
         const realNick = (me.nick || me.name || '').trim();
         if (realNick) setV1PlayerNick(realNick);
 
-        // Lock single character role from v1 character creator (role field -> localStorage -> appearance fallback)
+        // Lock single character role from v1 character creator (role field -> device pref -> appearance fallback)
         let savedRole: 'suami' | 'istri' | null = null;
         try {
-          const raw = localStorage.getItem('olu_v2_locked_role');
-          if (raw === 'suami' || raw === 'istri') savedRole = raw;
+          const prefsRaw = localStorage.getItem('olu_v2_prefs');
+          const prefs = prefsRaw ? (JSON.parse(prefsRaw) as { lockedRole?: string }) : {};
+          if (prefs.lockedRole === 'suami' || prefs.lockedRole === 'istri') savedRole = prefs.lockedRole;
+          else {
+            const raw = localStorage.getItem('olu_v2_locked_role');
+            if (raw === 'suami' || raw === 'istri') savedRole = raw;
+          }
         } catch {
           // ignore
         }
@@ -112,38 +116,8 @@ export default function App() {
           // ignore
         }
 
-        const st = useGameStore.getState();
-
-        // Brand-new v1 world code -> wipe ALL history, empty house, Rp1.000.000 Uang Bersama, Rp0 Suami/Istri!
-        if (worldCode && st.worldCode !== worldCode) {
-          useGameStore.getState().initFreshWorld(worldCode, detectedRole, realNick, partner?.nick);
-          syncEmptyDay1HouseToV1(worldCode);
-          return;
-        }
-
-        const updates: Partial<typeof st> = {
-          started: true,
-          playMode: 'solo',
-          activeRole: detectedRole,
-          worldCode: worldCode || st.worldCode,
-        };
-
-        if (detectedRole === 'istri') {
-          updates.istri = { ...st.istri, name: realNick || st.istri.name };
-          if (partner?.nick) updates.suami = { ...st.suami, name: partner.nick };
-        } else {
-          updates.suami = { ...st.suami, name: realNick || st.suami.name };
-          if (partner?.nick) updates.istri = { ...st.istri, name: partner.nick };
-        }
-
-        // Launch Scene 1.1 immediately on first entry into v1 3D house & ensure house starts empty!
-        if (!st.completedSceneIds.includes('1.1') && !st.activeScene) {
-          const merged = { ...st, ...updates };
-          const s11 = buildStoryScene('1.1', merged);
-          if (s11) updates.activeScene = s11;
-          syncEmptyDay1HouseToV1(worldCode);
-        }
-        useGameStore.setState(updates);
+        // SAFE HYDRATION: NEVER wipes house, garden, memories, tx, or overwrites money!
+        useGameStore.getState().hydrateFromSharedWorld(detectedRole, realNick, partner?.nick);
         useGameStore.getState().syncRoleMissions(detectedRole);
       };
 
@@ -178,15 +152,15 @@ export default function App() {
         setV1UiBlocking(blocking);
         if (isGame) {
           syncPlayerFromV1();
-          const st = useGameStore.getState();
-          const pBal = st.activeRole === 'suami' ? st.suami.personalMoney ?? 0 : st.istri.personalMoney ?? 0;
-          syncV2MoneyToV1(st.money, pBal);
         }
       };
 
       checkScreen();
       unsubH = b.H.subscribe(checkScreen);
       unsubCj = b.cj.subscribe(() => {
+        if (b.H.getState().screen === 'game') syncPlayerFromV1();
+      });
+      unsubV = b.V.subscribe(() => {
         if (b.H.getState().screen === 'game') syncPlayerFromV1();
       });
       return true;
@@ -200,20 +174,15 @@ export default function App() {
         clearInterval(iv);
         unsubH?.();
         unsubCj?.();
+        unsubV?.();
       };
     }
     return () => {
       unsubH?.();
       unsubCj?.();
+      unsubV?.();
     };
   }, []);
-
-  // Live sync v2 Uang Bersama & Dompet Pribadi -> v1 real coin HUD!
-  const activePersonalMoney = activeRole === 'suami' ? suami.personalMoney ?? 0 : istri.personalMoney ?? 0;
-  useEffect(() => {
-    if (!inV1Game) return;
-    syncV2MoneyToV1(money, activePersonalMoney);
-  }, [inV1Game, money, activePersonalMoney]);
 
   // Live sync v2 kitchen stove -> v1 real 3D kitchen!
   useEffect(() => {
@@ -446,7 +415,7 @@ export default function App() {
                     Main Bebas Dulu
                   </button>
                   <button className="btn sm" onClick={resetSave}>
-                    Reset v2
+                    Reset Preferensi
                   </button>
                 </div>
               </div>

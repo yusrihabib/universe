@@ -1,0 +1,54 @@
+-- =============================================================================
+-- Our Little Universe — Catatan Migrasi SQL (Prompt 1: Amankan Data & Satukan Cerita)
+-- =============================================================================
+-- PENTING:
+-- File ini BELUM dijalankan di Supabase. Jalankan hanya setelah Anda meninjau
+-- nama tabel & kolom asli di project Supabase Anda (karena source backend
+-- Supabase tidak berada di repo ini).
+--
+-- Jika tabel dunia bersama menyimpan seluruh state sebagai JSONB (mis. kolom `doc`),
+-- maka field `v2` (state cerita bersama) TIDAK membutuhkan perubahan struktur tabel
+-- — cukup tambahkan migrasi ringan / backfill opsional seperti di bawah.
+
+-- 1) Cek nama tabel & kolom `doc` terlebih dahulu (read-only)
+-- SELECT table_name, column_name, data_type
+-- FROM information_schema.columns
+-- WHERE table_schema = 'public'
+--   AND column_name IN ('doc', 'world_id', 'code', 'seq');
+
+-- 2) Contoh backfill opsional (SESUAIKAN nama tabel jika bukan `public.worlds`):
+--    Hanya mengisi `doc->'v2'` untuk dunia lama yang BELUM punya `v2`.
+--    TIDAK menghapus furnitur, uang, riwayat `tx`, kenangan, atau data lama apa pun.
+--
+-- UPDATE public.worlds
+-- SET doc = jsonb_set(
+--   doc,
+--   '{v2}',
+--   jsonb_build_object(
+--     'schemaVersion', 2,
+--     'migratedFromV1', true,
+--     'chapter', COALESCE((doc->'mission'->>'ch')::int, 1),
+--     'season', CASE WHEN COALESCE((doc->'mission'->>'ch')::int, 1) >= 7 THEN 2 ELSE 1 END,
+--     'day', GREATEST(1, FLOOR(COALESCE((doc->'clock'->>'min')::numeric, 510) / 1440)::int + 1),
+--     'phase', 'pagi',
+--     'completedSceneIds', '[]'::jsonb,
+--     'flags', '{}'::jsonb,
+--     'loveCoins', 0,
+--     'emotions', jsonb_build_object(
+--       'suami', jsonb_build_object('lelah', 20, 'kesal', 0, 'rindu', 10, 'percaya', 60),
+--       'istri', jsonb_build_object('lelah', 20, 'kesal', 0, 'rindu', 10, 'percaya', 60)
+--     ),
+--     'missions', '[]'::jsonb,
+--     'piggyBank', jsonb_build_object('pangandaran', 0, 'ps5', 0),
+--     'npcRelations', '{}'::jsonb,
+--     'furnitureProposals', '[]'::jsonb,
+--     'waMessages', '[]'::jsonb
+--   ),
+--   true
+-- )
+-- WHERE doc IS NOT NULL
+--   AND NOT (doc ? 'v2');
+
+-- 3) Keamanan: Backup sebelum migrasi apa pun
+-- CREATE TABLE IF NOT EXISTS public.worlds_backup_prompt1 AS
+-- SELECT * FROM public.worlds;
