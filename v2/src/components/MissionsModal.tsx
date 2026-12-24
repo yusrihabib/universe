@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, BookOpen, CheckCircle2, ChefHat, FastForward, Sparkles, Target, X } from 'lucide-react';
+import { ArrowRight, BookOpen, CheckCircle2, ChefHat, Sparkles, Target, X } from 'lucide-react';
 import { formatRp, useGameStore } from '../store/useGameStore';
 import { CHAPTERS_ALL } from '../data/chapters';
 import { ROLE_DUTY_SUMMARY } from '../data/dailyContent';
@@ -20,12 +20,12 @@ export function MissionsModal() {
     chapter,
     day,
     loveCoins,
+    season1Completed,
     season2Completed,
     claimMission,
     doRoleMissionAction,
     advancePhase,
     sleepNextDay,
-    skipToNextStoryDay,
     startSeason2,
     monthlyMissionMoneyEarned,
   } = state;
@@ -45,9 +45,6 @@ export function MissionsModal() {
     } else if (action.type === 'sleep') {
       setModal(null);
       sleepNextDay();
-    } else if (action.type === 'skip_story') {
-      setModal(null);
-      skipToNextStoryDay();
     }
   };
 
@@ -118,20 +115,9 @@ export function MissionsModal() {
               <button className="btn sm" onClick={() => setModal('cooking')}>
                 <ChefHat size={14} /> Dapur
               </button>
-              {nextStoryDay && day < 280 && (
-                <button
-                  className="btn sm"
-                  onClick={() => {
-                    setModal(null);
-                    skipToNextStoryDay();
-                  }}
-                >
-                  <FastForward size={13} /> Cerita H{nextStoryDay}
-                </button>
-              )}
             </div>
             <small style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)' }}>
-              Ikuti <b>Cerita (Bab 1–12)</b> agar alur rumah tangga maju. Misi Harian menambah Koin Cinta.
+              Selesaikan semua <b>Misi Harian</b> sebelum tidur agar cerita berjalan urut sesuai harinya.
             </small>
           </div>
 
@@ -185,25 +171,14 @@ export function MissionsModal() {
                     <>Semua adegan Musim 1 &amp; Musim 2 sudah selesai!</>
                   ) : nextStoryDay ? (
                     <>
-                      Adegan cerita utama berikutnya terbuka di <b>Hari {nextStoryDay}</b>.
+                      Adegan cerita utama berikutnya terbuka otomatis di <b>Hari {nextStoryDay}</b>. Selesaikan misi harian &amp; tidur tiap malam untuk mencapainya.
                     </>
                   ) : (
                     <>Semua adegan sudah terbuka!</>
                   )}
                 </div>
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  {nextStoryDay && day < 280 && (
-                    <button
-                      className="btn primary sm"
-                      onClick={() => {
-                        setModal(null);
-                        skipToNextStoryDay();
-                      }}
-                    >
-                      <FastForward size={13} /> Langsung ke H{nextStoryDay}
-                    </button>
-                  )}
-                  {day < 105 && (
+                {season1Completed && day < 105 && (
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                     <button
                       className="btn sage sm"
                       onClick={() => {
@@ -212,8 +187,8 @@ export function MissionsModal() {
                     >
                       <Sparkles size={13} /> Mulai Musim 2 (Bab 7 · H105)
                     </button>
-                  )}
-                </div>
+                  </div>
+                )}
               </div>
 
               <div style={{ fontSize: 11, fontWeight: 900, color: 'var(--terracotta)', letterSpacing: 0.4 }}>
@@ -279,7 +254,7 @@ export function MissionsModal() {
               </div>
               {list.map((m) => {
                 const ready = m.progress >= m.target && !m.claimed;
-                const direct = getMissionDirectAction(m);
+                const direct = getMissionDirectAction(m, state);
                 const badgeText =
                   m.roleOnly === 'suami' ? 'Tugas Suami' : m.roleOnly === 'istri' ? 'Tugas Istri' : 'Berdua';
                 const badgeBg =

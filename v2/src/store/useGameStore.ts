@@ -25,6 +25,7 @@ import { FURNITURE_MAP } from '../data/furniture';
 import { getRankSalary, OFFICE_EVENTS, WORKPLACE_MAP } from '../data/jobs';
 import { NPCS } from '../data/npcs';
 import { RECIPE_MAP } from '../data/recipes';
+import { getSleepBlockInfo } from '../data/guidance';
 import {
   applyV1MoneyDelta,
   dayFromClockMin,
@@ -959,7 +960,9 @@ export const useGameStore = create<GameStore>((set, get) => ({
           s.phase = 'malam';
           enqueueScene(s, buildStoryScene('1.5', s));
         } else {
-          // Sleep to Day 2
+          // Day 1 main story completed — mark Day 1 main work mission done so player can sleep
+          bumpMission(s, (id) => id.startsWith('d_tepat_'));
+          persist(s);
           return s;
         }
         persist(s);
@@ -1010,6 +1013,9 @@ export const useGameStore = create<GameStore>((set, get) => ({
         } else {
           s.phase = 'sore';
           s.clockMinutes = 1020;
+          if (!cal.isWeekend && (s.day < 8 || !s[s.activeRole].career.jobId)) {
+            bumpMission(s, (id) => id.startsWith('d_tepat_'));
+          }
         }
       } else if (s.phase === 'kerja') {
         if (!cal.isWeekend && (s.suami.career.jobId || s.istri.career.jobId) && s.day >= 8 && !s.workedToday) {
@@ -1022,6 +1028,9 @@ export const useGameStore = create<GameStore>((set, get) => ({
       } else if (s.phase === 'pulang') {
         s.phase = 'sore';
         s.clockMinutes = 1040; // 17.20
+        if (!cal.isWeekend && (s.day < 8 || !s[s.activeRole].career.jobId)) {
+          bumpMission(s, (id) => id.startsWith('d_tepat_'));
+        }
         if (!cal.isWeekend && s.workedToday && !s.afterWorkDoneToday && !s.activeScene) {
           s.afterWorkDoneToday = true;
           enqueueScene(s, pickAfterWorkScene(s));
@@ -1043,6 +1052,13 @@ export const useGameStore = create<GameStore>((set, get) => ({
   sleepNextDay: () => {
     set((prev) => {
       const s: SaveState = cloneState(prev);
+
+      // Strict mission & story gate before sleeping
+      const block = getSleepBlockInfo(s);
+      if (block) {
+        s.toast = { id: ++toastSeq, text: block.reason, tone: 'warn' };
+        return s;
+      }
 
       // Move unclaimed daily missions to Mailbox so nothing is lost!
       for (const m of s.missions) {
@@ -1298,55 +1314,10 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
 
   skipToNextStoryDay: () => {
-    const storyDays = [
-      2, 3, 4, 7, 8, 12, 17, 22, 26, 27, 29, 31, 34, 35, 38, 40, 42, 47, 54, 61, 68, 70, 75, 83, 85, 86, 90, 91, 92, 93, 95, 96, 98,
-      105, 106, 110, 112, 122, 123, 125, 128, 131, 133, 139, 145, 148, 152, 158, 160, 161, 163, 170,
-      176, 183, 189, 194, 196, 204, 212, 225, 232, 246, 251, 258, 279, 280,
-    ];
-    const startDay = get().day;
-    const target = storyDays.find((d) => d > startDay);
-    if (!target) {
-      get().sleepNextDay();
-      return;
-    }
-    const maxJumps = target - startDay;
-    let jumped = 0;
-    for (let i = 0; i < maxJumps; i++) {
-      const st = get();
-      if (st.activeScene || st.billsDueNow) break;
-      // Simulate weekday work progress during fast-forward so salary & economy stay fair!
-      const cal = getCalendarInfo(st.day);
-      if (!cal.isWeekend && st.day >= 8 && !st.workedToday) {
-        set((prev) => {
-          const ns: SaveState = cloneState(prev);
-          if (ns.suami.career.jobId && !ns.suami.career.resigned) {
-            ns.suami.career.daysWorkedTotal += 1;
-            ns.suami.career.daysWorkedThisMonth += 1;
-            ns.suami.career.performanceScore += 1;
-          }
-          if (ns.istri.career.jobId && !ns.istri.career.resigned) {
-            ns.istri.career.daysWorkedTotal += 1;
-            ns.istri.career.daysWorkedThisMonth += 1;
-            ns.istri.career.performanceScore += 1;
-          }
-          if (ns.money >= 7000) addLedger(ns, 'Transport harian', -7000, 'transport');
-          ns.workedToday = true;
-          return ns;
-        });
-      }
-      get().sleepNextDay();
-      jumped += 1;
-      if (get().activeScene || get().billsDueNow) break;
-    }
-    if (jumped > 1) {
-      const endState = get();
-      const reason = endState.billsDueNow
-        ? 'Berhenti karena ada tagihan jatuh tempo.'
-        : endState.activeScene
-        ? `Adegan "${endState.activeScene.title}" dimulai.`
-        : `Sekarang Hari ${endState.day}.`;
-      get().showToast(`Melewati ${jumped} hari (H${startDay} → H${endState.day}). ${reason}`, 'info');
-    }
+    get().showToast(
+      'Tidak bisa melewati hari. Selesaikan misi hari ini & tidur untuk lanjut cerita!',
+      'warn'
+    );
   },
 
   startSeason2: () => {
@@ -1482,6 +1453,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
             break;
 
           case '1.5':
+            bumpMission(s, (id) => id.startsWith('d_tepat_'));
             if (optionId === '1') {
               modEmotions(s.istri, { percaya: 5 });
               s.flags.BUKU_KAS_OPEN = true;
@@ -1491,7 +1463,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
             } else {
               modEmotions(s.istri, { kesal: 5 }, 'pura-pura tidur saat diajak bahas keuangan', s.kesalReasons);
             }
-            s.toast = { id: ++toastSeq, text: 'Malam pertama selesai! Tekan Tidur untuk lanjut ke Hari 2.', tone: 'good' };
+            s.toast = { id: ++toastSeq, text: 'Malam pertama selesai! Selesaikan misi harian lalu Tidur ke Hari 2.', tone: 'good' };
             break;
 
           case '1.6':

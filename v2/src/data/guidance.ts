@@ -28,6 +28,57 @@ export function getNextStoryUnlockDay(day: number): number | null {
   return STORY_KEY_DAYS.find((d) => d > day) ?? null;
 }
 
+export interface SleepBlockInfo {
+  reason: string;
+  ctaLabel: string;
+  action: GuideActionType;
+}
+
+export function getPendingDailyMissions(s: SaveState): MissionItem[] {
+  return s.missions.filter(
+    (m) =>
+      m.scope === 'harian' &&
+      m.progress < m.target &&
+      (!m.roleOnly || m.roleOnly === 'berdua' || m.roleOnly === s.activeRole)
+  );
+}
+
+export function getSleepBlockInfo(s: SaveState): SleepBlockInfo | null {
+  if (s.activeScene) {
+    return {
+      reason: 'Selesaikan adegan cerita yang sedang berjalan dulu sebelum tidur.',
+      ctaLabel: 'Lanjut Cerita',
+      action: { type: 'advance_phase' },
+    };
+  }
+  if (s.day === 1 && !s.completedSceneIds.includes('1.5')) {
+    return {
+      reason: 'Belum bisa tidur! Selesaikan semua adegan Bab 1 hari ini dulu.',
+      ctaLabel: 'Lanjut Cerita',
+      action: { type: 'advance_phase' },
+    };
+  }
+  if (s.billsDueNow) {
+    return {
+      reason: 'Belum bisa tidur! Bayar tagihan bulan ini di menu Kas dulu.',
+      ctaLabel: 'Bayar Tagihan',
+      action: { type: 'modal', modal: 'budget' },
+    };
+  }
+  const pending = getPendingDailyMissions(s);
+  if (pending.length > 0) {
+    const first = pending[0];
+    const extra = pending.length > 1 ? ` (+${pending.length - 1} misi lagi)` : '';
+    const direct = getMissionDirectAction(first, s);
+    return {
+      reason: `Belum bisa tidur! Kerjakan dulu: "${first.title}"${extra}.`,
+      ctaLabel: direct?.label ?? 'Buka Jurnal',
+      action: direct?.action ?? { type: 'modal', modal: 'missions' },
+    };
+  }
+  return null;
+}
+
 export function getNextStepGuide(s: SaveState): NextStepGuide {
   const cal = getCalendarInfo(s.day);
   const me = s[s.activeRole];
@@ -120,27 +171,22 @@ export function getNextStepGuide(s: SaveState): NextStepGuide {
     };
   }
 
-  // 7. Actionable daily role task not yet completed
-  const roleTask = s.missions.find(
-    (m) =>
-      m.scope === 'harian' &&
-      !m.claimed &&
-      m.progress < m.target &&
-      (!m.roleOnly || m.roleOnly === s.activeRole) &&
-      !!m.actionLabel
-  );
-  if (roleTask && roleTask.actionLabel) {
+  // 7. Actionable daily mission not yet completed (must be done before sleeping!)
+  const pendingDaily = getPendingDailyMissions(s);
+  if (pendingDaily.length > 0) {
+    const first = pendingDaily[0];
+    const direct = getMissionDirectAction(first, s);
     return {
-      shortLabel: `${roleTask.actionLabel} (0/1)`,
-      title: `Tugas ${s.activeRole === 'istri' ? 'Istri' : 'Suami'}: ${roleTask.title}`,
-      detail: roleTask.desc,
-      ctaLabel: roleTask.actionLabel,
+      shortLabel: `${first.actionLabel ?? first.title} (${first.progress}/${first.target})`,
+      title: `Misi Hari Ini: ${first.title}`,
+      detail: `${first.desc} (${pendingDaily.length} misi belum beres sebelum bisa tidur.)`,
+      ctaLabel: direct?.label ?? 'Buka Jurnal',
       tone: 'mission',
-      action: { type: 'do_mission', missionId: roleTask.id },
+      action: direct?.action ?? { type: 'modal', modal: 'missions' },
     };
   }
 
-  // 8. Need to advance day / sleep
+  // 8. Need to advance day / sleep (only after all daily missions are done!)
   const isSleepTime = s.phase === 'malam' || (s.day === 1 && s.completedSceneIds.includes('1.5'));
   if (isSleepTime) {
     const nextStory = getNextStoryUnlockDay(s.day);
@@ -149,8 +195,8 @@ export function getNextStepGuide(s: SaveState): NextStepGuide {
       title: 'Waktunya Istirahat & Lanjut Hari Baru',
       detail:
         nextStory === s.day + 1
-          ? `Tidur sekarang untuk membuka adegan cerita berikutnya di Hari ${nextStory}!`
-          : `Hari ini sudah beres. Tidur untuk lanjut ke Hari ${s.day + 1}${nextStory ? ` (cerita utama berikutnya: Hari ${nextStory})` : ''}.`,
+          ? `Semua misi hari ini beres! Tidur untuk membuka adegan cerita di Hari ${nextStory}.`
+          : `Semua misi hari ini beres! Tidur untuk lanjut ke Hari ${s.day + 1}${nextStory ? ` (cerita utama berikutnya: Hari ${nextStory})` : ''}.`,
       ctaLabel: `Tidur → Hari ${s.day + 1}`,
       tone: 'story',
       action: { type: 'sleep' },
@@ -184,13 +230,26 @@ export function getNextStepGuide(s: SaveState): NextStepGuide {
 }
 
 export function getMissionDirectAction(
-  m: MissionItem
+  m: MissionItem,
+  s?: SaveState
 ): { label: string; action: GuideActionType } | null {
   if (m.claimed || m.progress >= m.target) return null;
   if (m.actionLabel) {
     return { label: m.actionLabel, action: { type: 'do_mission', missionId: m.id } };
   }
-  if (m.id.startsWith('d_tepat_') || m.id.startsWith('w_kerja_')) {
+  if (m.id.startsWith('d_tepat_')) {
+    if (s) {
+      const cal = getCalendarInfo(s.day);
+      if (cal.isWeekend) return { label: 'Akhir Pekan', action: { type: 'modal', modal: 'npcs' } };
+      if (!s[s.activeRole].career.jobId) {
+        return s.day >= 3
+          ? { label: 'Buka Karier', action: { type: 'modal', modal: 'career' } }
+          : { label: 'Lanjut Waktu', action: { type: 'advance_phase' } };
+      }
+    }
+    return { label: 'Lanjut Waktu', action: { type: 'advance_phase' } };
+  }
+  if (m.id.startsWith('w_kerja_')) {
     return { label: 'Buka Karier', action: { type: 'modal', modal: 'career' } };
   }
   if (m.id.startsWith('d_masak_') || m.id.startsWith('w_masak_')) {
@@ -200,13 +259,13 @@ export function getMissionDirectAction(
     return { label: 'Buka WA', action: { type: 'modal', modal: 'phone' } };
   }
   if (m.id.startsWith('w_weekend_')) {
-    return { label: 'Lanjut Waktu', action: { type: 'advance_phase' } };
+    return { label: 'Akhir Pekan', action: { type: 'modal', modal: 'npcs' } };
   }
   if (m.id.startsWith('m_tagihan_')) {
     return { label: 'Buka Tagihan', action: { type: 'modal', modal: 'budget' } };
   }
   if (m.id.startsWith('m_harmonis_')) {
-    return { label: 'Lanjut Cerita', action: { type: 'skip_story' } };
+    return { label: 'Lanjut Waktu', action: { type: 'advance_phase' } };
   }
   return null;
 }

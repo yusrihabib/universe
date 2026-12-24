@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 import {
   BookOpen,
   ChefHat,
-  Clock,
   Heart,
   Home,
   Moon,
@@ -11,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { getCalendarInfo, useGameStore } from '../store/useGameStore';
+import { getSleepBlockInfo } from '../data/guidance';
 import { openV1Panel } from '../bridge/v1Bridge';
 
 function labelLelah(v: number): string {
@@ -45,23 +45,28 @@ export function moodDotColor(kesal: number): string {
 }
 
 export function EmotionsModal() {
-  const activeModal = useGameStore((s) => s.activeModal);
-  const setModal = useGameStore((s) => s.setModal);
-  const activeRole = useGameStore((s) => s.activeRole);
-  const suami = useGameStore((s) => s.suami);
-  const istri = useGameStore((s) => s.istri);
-  const day = useGameStore((s) => s.day);
-  const phase = useGameStore((s) => s.phase);
-  const chapter = useGameStore((s) => s.chapter);
-  const loveCoins = useGameStore((s) => s.loveCoins);
-  const completedSceneIds = useGameStore((s) => s.completedSceneIds);
-  const advancePhase = useGameStore((s) => s.advancePhase);
-  const sleepNextDay = useGameStore((s) => s.sleepNextDay);
+  const fullState = useGameStore();
+  const {
+    activeModal,
+    setModal,
+    activeRole,
+    suami,
+    istri,
+    day,
+    phase,
+    chapter,
+    loveCoins,
+    completedSceneIds,
+    advancePhase,
+    sleepNextDay,
+    doRoleMissionAction,
+  } = fullState;
 
   const me = activeRole === 'suami' ? suami : istri;
   const partner = activeRole === 'suami' ? istri : suami;
   const cal = getCalendarInfo(day);
   const isSleepTime = phase === 'malam' || (day === 1 && completedSceneIds.includes('1.5'));
+  const sleepBlock = isSleepTime ? getSleepBlockInfo(fullState) : null;
 
   const phaseLabel = useMemo(() => {
     const map: Record<string, string> = {
@@ -83,6 +88,27 @@ export function EmotionsModal() {
     { key: 'rindu', title: 'Rindu', value: me.emotions.rindu, word: labelRindu(me.emotions.rindu), color: '#DF7A84' },
     { key: 'percaya', title: 'Kepercayaan', value: me.emotions.percaya, word: labelPercaya(me.emotions.percaya), color: '#56A358' },
   ];
+
+  const handlePrimary = () => {
+    if (isSleepTime) {
+      if (sleepBlock) {
+        sleepNextDay(); // shows clear warning toast
+        const act = sleepBlock.action;
+        if (act.type === 'modal') setModal(act.modal);
+        else if (act.type === 'do_mission') {
+          doRoleMissionAction(act.missionId);
+        } else {
+          setModal(null);
+        }
+        return;
+      }
+      setModal(null);
+      sleepNextDay();
+      return;
+    }
+    setModal(null);
+    advancePhase();
+  };
 
   return (
     <div className="modal-backdrop" onClick={() => setModal(null)}>
@@ -122,16 +148,18 @@ export function EmotionsModal() {
             </small>
           </div>
 
+          {sleepBlock && (
+            <div className="sub-card" style={{ background: '#FFF1E6', borderColor: '#D96B38', borderWidth: 1.5, fontSize: 12.5, fontWeight: 700, color: '#7D3517' }}>
+              {sleepBlock.reason}
+            </div>
+          )}
+
           <button
-            className={`btn full ${isSleepTime ? 'sage' : 'primary'}`}
-            onClick={() => {
-              setModal(null);
-              if (isSleepTime) sleepNextDay();
-              else advancePhase();
-            }}
+            className={`btn full ${isSleepTime ? (sleepBlock ? 'gold' : 'sage') : 'primary'}`}
+            onClick={handlePrimary}
           >
             {isSleepTime ? <Moon size={16} /> : <Sun size={16} />}
-            {isSleepTime ? `Tidur ke Hari ${day + 1}` : 'Lanjut Waktu'}
+            {isSleepTime ? (sleepBlock ? sleepBlock.ctaLabel : `Tidur ke Hari ${day + 1}`) : 'Lanjut Waktu'}
           </button>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
@@ -149,26 +177,15 @@ export function EmotionsModal() {
             </button>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
-            <button
-              className="btn ghost"
-              onClick={() => {
-                setModal(null);
-                openV1Panel('profile');
-              }}
-            >
-              Profil & Pakaian
-            </button>
-            <button
-              className="btn ghost"
-              onClick={() => {
-                setModal(null);
-                openV1Panel('time');
-              }}
-            >
-              <Clock size={15} /> Atur Jam
-            </button>
-          </div>
+          <button
+            className="btn ghost full"
+            onClick={() => {
+              setModal(null);
+              openV1Panel('profile');
+            }}
+          >
+            Profil & Pakaian
+          </button>
         </div>
       </div>
     </div>
