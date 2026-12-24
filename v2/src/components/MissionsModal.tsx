@@ -177,8 +177,17 @@ export function MissionsModal() {
                     <>Semua adegan sudah terbuka!</>
                   )}
                 </div>
-                {season1Completed && day < 105 && (
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 4 }}>
+                  <button
+                    className="btn primary sm"
+                    onClick={() => {
+                      setModal(null);
+                      window.dispatchEvent(new CustomEvent('olu:replay-intro'));
+                    }}
+                  >
+                    Tonton Video Pembuka
+                  </button>
+                  {season1Completed && day < 105 && (
                     <button
                       className="btn sage sm"
                       onClick={() => {
@@ -187,8 +196,8 @@ export function MissionsModal() {
                     >
                       <Sparkles size={13} /> Mulai Musim 2 (Bab 7 · H105)
                     </button>
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
 
               <div style={{ fontSize: 11, fontWeight: 900, color: 'var(--terracotta)', letterSpacing: 0.4 }}>

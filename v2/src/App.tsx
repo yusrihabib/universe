@@ -20,6 +20,7 @@ import { NpcModal } from './components/NpcModal';
 import { Season2Modals } from './components/Season2Modals';
 import { EmotionsModal, moodDotColor } from './components/EmotionsModal';
 import { FloatingJoystick } from './components/FloatingJoystick';
+import { INTRO_SEEN_KEY, IntroCinematic } from './components/IntroCinematic';
 import { getNextStepGuide, type GuideActionType } from './data/guidance';
 
 const PHASE_LABEL: Record<string, string> = {
@@ -35,6 +36,7 @@ export default function App() {
   const [inV1Game, setInV1Game] = useState(false);
   const [v1UiBlocking, setV1UiBlocking] = useState(false);
   const [v1PlayerNick, setV1PlayerNick] = useState('');
+  const [introOpen, setIntroOpen] = useState(false);
 
   const activeRole = useGameStore((s) => s.activeRole);
   const suami = useGameStore((s) => s.suami);
@@ -202,6 +204,21 @@ export default function App() {
     return () => clearTimeout(t);
   }, [toast, clearToast]);
 
+  // Opening cinematic video: auto-plays once when entering the live 3D world + replayable anytime
+  useEffect(() => {
+    if (!inV1Game) return;
+    try {
+      if (localStorage.getItem(INTRO_SEEN_KEY) !== '1') {
+        setIntroOpen(true);
+      }
+    } catch {
+      // ignore
+    }
+    const onReplay = () => setIntroOpen(true);
+    window.addEventListener('olu:replay-intro', onReplay);
+    return () => window.removeEventListener('olu:replay-intro', onReplay);
+  }, [inV1Game]);
+
   // Keep bright red circular notification dot synced on HP icon & SunnyPhone WA tile
   useEffect(() => {
     if (!inV1Game) return;
@@ -296,7 +313,7 @@ export default function App() {
       ? 'Mulai'
       : 'Buka';
 
-  const hudVisible = !v1UiBlocking && !activeModal && !activeScene;
+  const hudVisible = !v1UiBlocking && !activeModal && !activeScene && !introOpen;
 
   return (
     <div className="v2-layer">
@@ -413,10 +430,13 @@ export default function App() {
       )}
 
       {/* Story / Event Cards / Drama / After-Work Chats */}
-      <StoryModal />
+      {!introOpen && <StoryModal />}
 
-      {/* Interactive Spotlight Tour */}
-      <SpotlightTour />
+      {/* Interactive Spotlight Tour / Progressive Onboarding */}
+      {!introOpen && <SpotlightTour />}
+
+      {/* Fullscreen Opening Intro Video Cinematic */}
+      <IntroCinematic open={introOpen} onFinish={() => setIntroOpen(false)} />
     </div>
   );
 }
