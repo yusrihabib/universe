@@ -2,10 +2,12 @@ import { useMemo, useState } from 'react';
 import { Briefcase, CheckCircle2, X } from 'lucide-react';
 import { formatRp, useGameStore } from '../store/useGameStore';
 import { getRankSalary, INTERVIEW_QUESTIONS, OFFICE_EVENTS, WORKPLACE_MAP, WORKPLACES } from '../data/jobs';
+import { JOB_TO_V1_SHIFT, startV1Shift } from '../bridge/v1Bridge';
 
 export function CareerModal() {
   const activeModal = useGameStore((s) => s.activeModal);
   const setModal = useGameStore((s) => s.setModal);
+  const showToast = useGameStore((s) => s.showToast);
   const activeRole = useGameStore((s) => s.activeRole);
   const char = useGameStore((s) => s[s.activeRole]);
   const day = useGameStore((s) => s.day);
@@ -76,6 +78,21 @@ export function CareerModal() {
                   </button>
                 ))}
               </div>
+              {JOB_TO_V1_SHIFT[char.career.jobId] && (
+                <button
+                  className="btn sage"
+                  style={{ marginTop: 10, width: '100%' }}
+                  onClick={() => {
+                    const meta = JOB_TO_V1_SHIFT[char.career.jobId as string];
+                    setModal(null);
+                    if (!startV1Shift(meta.shiftId)) {
+                      showToast('Mini-game kerja 3D belum siap, coba lagi saat sudah di dalam dunia.', 'info');
+                    }
+                  }}
+                >
+                  🎮 Main Shift Kerja 3D di {JOB_TO_V1_SHIFT[char.career.jobId].placeLabel}
+                </button>
+              )}
             </div>
           ) : inInterview && char.career.pendingInterviewJobId ? (
             <div className="sub-card highlight">

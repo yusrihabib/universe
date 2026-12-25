@@ -30,16 +30,24 @@ interface V1WorldStoreState {
 }
 
 interface V1Bridge {
-  H: { getState: () => { screen: string; panel: string | null }; subscribe: (fn: () => void) => () => void };
+  H: {
+    getState: () => { screen: string; panel: string | null };
+    setState: (patch: Record<string, unknown>) => void;
+    subscribe: (fn: () => void) => () => void;
+  };
   V: { getState: () => V1WorldStoreState; subscribe: (fn: () => void) => () => void };
   cj: {
     getState: () => { id: string; me: { id: string; nick: string; name: string; coins: number; look?: { role?: 'suami' | 'istri'; hijab?: boolean; outfit?: string } } | null };
     subscribe: (fn: () => void) => () => void;
   };
-  lj: { getState: () => { partner: { nick: string; name: string } | null }; subscribe: (fn: () => void) => () => void };
+  lj: {
+    getState: () => { partner: { nick: string; name: string } | null; online?: boolean };
+    subscribe: (fn: () => void) => () => void;
+  };
   Y: (op: Record<string, unknown>, cb?: (ok: boolean) => void) => void;
   U: (msg: string, icon?: string) => void;
   pj: (panel: string | null, data?: unknown) => void;
+  $e?: (npcId: string) => void;
 }
 
 declare global {
@@ -50,6 +58,50 @@ declare global {
 
 export function getV1Bridge(): V1Bridge | null {
   return window.__OLU_BRIDGE__ ?? null;
+}
+
+export type V1ShiftId = 'kantor' | 'barista' | 'florist' | 'kasir';
+
+export const JOB_TO_V1_SHIFT: Record<string, { shiftId: V1ShiftId; bossNpc: string; placeLabel: string }> = {
+  sunnyvale: { shiftId: 'kantor', bossNpc: 'raka', placeLabel: 'Kantor Desa / PT Sunnyvale' },
+  kantor_desa: { shiftId: 'kantor', bossNpc: 'raka', placeLabel: 'Kantor Desa' },
+  kafe_maya: { shiftId: 'barista', bossNpc: 'maya', placeLabel: 'Kafe Maya' },
+  toko_nina: { shiftId: 'florist', bossNpc: 'nina', placeLabel: 'Toko Bunga Nina' },
+  supermarket: { shiftId: 'kasir', bossNpc: 'ratna', placeLabel: 'Supermarket Bu Ratna' },
+};
+
+export function isV1PartnerOnline(): boolean {
+  const b = getV1Bridge();
+  if (!b) return false;
+  try {
+    return Boolean(b.lj.getState()?.online);
+  } catch {
+    return false;
+  }
+}
+
+/** Walk the live 3D character over to a real village NPC and open their 3D dialog. */
+export function walkToV1Npc(npcId: string): boolean {
+  const b = getV1Bridge();
+  if (!b || b.H.getState().screen !== 'game' || typeof b.$e !== 'function') return false;
+  try {
+    b.$e(npcId);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Launch a real playable v1 workplace shift mini-game (Kantor/Barista/Florist/Kasir). */
+export function startV1Shift(shiftId: V1ShiftId): boolean {
+  const b = getV1Bridge();
+  if (!b || b.H.getState().screen !== 'game' || typeof b.H.setState !== 'function') return false;
+  try {
+    b.H.setState({ shift: shiftId, panel: null, menu: null });
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 export function phaseFromClockMin(min: number): DayPhase {
@@ -128,7 +180,10 @@ export function pushV2StateToV1(patch: Partial<SharedV2State>, setClockMin?: num
 
   const slimPatch: Record<string, unknown> = { ...patch };
   if (Array.isArray(patch.waMessages)) {
-    slimPatch.waMessages = patch.waMessages.slice(-20).map((m) => ({
+    slimPatch.waMessages = patch.waMessages
+      .filter((m) => !String(m.senderId ?? '').startsWith('bot_'))
+      .slice(-20)
+      .map((m) => ({
       id: m.id,
       sender: m.sender,
       senderId: m.senderId,

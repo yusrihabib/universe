@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { Play, Volume2, VolumeX, X } from 'lucide-react';
 
-export const INTRO_SEEN_KEY = 'olu_v2_played_intro_15s';
+export const INTRO_SEEN_PREFIX = 'olu_v2_played_intro_15s:';
 
-const INTRO_SRC = './assets/intro.mp4?v=20261224v12';
-const INTRO_POSTER = './assets/intro-poster.jpg?v=20261224v12';
+const INTRO_SRC = './assets/intro.mp4?v=20261224v13';
+const INTRO_POSTER = './assets/intro-poster.jpg?v=20261224v13';
 
 const CAPTIONS: Array<{ from: number; to: number; text: string }> = [
   { from: 0, to: 2, text: 'Dari janji sederhana di hari akad…' },
@@ -16,17 +16,21 @@ const CAPTIONS: Array<{ from: number; to: number; text: string }> = [
   { from: 12, to: 16, text: 'Tapi dari sinilah semesta kecil kita dimulai.' },
 ];
 
-export function hasSeenIntro(): boolean {
+function seenKey(worldCode?: string): string {
+  return `${INTRO_SEEN_PREFIX}${(worldCode || 'default').trim().toUpperCase()}`;
+}
+
+export function hasSeenIntro(worldCode?: string): boolean {
   try {
-    return localStorage.getItem(INTRO_SEEN_KEY) === '1';
+    return localStorage.getItem(seenKey(worldCode)) === '1';
   } catch {
     return false;
   }
 }
 
-export function markIntroSeen(): void {
+export function markIntroSeen(worldCode?: string): void {
   try {
-    localStorage.setItem(INTRO_SEEN_KEY, '1');
+    localStorage.setItem(seenKey(worldCode), '1');
   } catch {
     // ignore storage errors
   }
@@ -41,21 +45,23 @@ function getCaptionAt(sec: number): string {
 
 interface IntroCinematicProps {
   open: boolean;
+  worldCode?: string;
   onFinish: () => void;
 }
 
-export function IntroCinematic({ open, onFinish }: IntroCinematicProps) {
+export function IntroCinematic({ open, worldCode, onFinish }: IntroCinematicProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [muted, setMuted] = useState(false);
   const [needsTap, setNeedsTap] = useState(false);
+  const [loadError, setLoadError] = useState(false);
   const [progress, setProgress] = useState(0);
   const [caption, setCaption] = useState(CAPTIONS[0].text);
   const [closing, setClosing] = useState(false);
 
-  const finish = () => {
+  const finish = (shouldMarkSeen = true) => {
     if (!open || closing) return;
     setClosing(true);
-    markIntroSeen();
+    if (shouldMarkSeen) markIntroSeen(worldCode);
     setTimeout(() => {
       setClosing(false);
       onFinish();
@@ -68,9 +74,11 @@ export function IntroCinematic({ open, onFinish }: IntroCinematicProps) {
     setProgress(0);
     setCaption(CAPTIONS[0].text);
     setNeedsTap(false);
+    setLoadError(false);
 
     const v = videoRef.current;
     if (!v) return;
+    v.load();
     v.currentTime = 0;
 
     // Try unmuted autoplay first; fall back cleanly to muted autoplay on mobile browsers
@@ -86,7 +94,7 @@ export function IntroCinematic({ open, onFinish }: IntroCinematicProps) {
         });
       });
     }
-  }, [open]);
+  }, [open, worldCode]);
 
   if (!open) return null;
 
@@ -106,13 +114,17 @@ export function IntroCinematic({ open, onFinish }: IntroCinematicProps) {
   const handleManualPlay = () => {
     const v = videoRef.current;
     if (!v) return;
+    if (loadError) {
+      setLoadError(false);
+      v.load();
+    }
     v.muted = false;
     setMuted(false);
     setNeedsTap(false);
     v.play().catch(() => {
       v.muted = true;
       setMuted(true);
-      v.play().catch(() => finish());
+      v.play().catch(() => setNeedsTap(true));
     });
   };
 
@@ -129,14 +141,18 @@ export function IntroCinematic({ open, onFinish }: IntroCinematicProps) {
         src={INTRO_SRC}
         poster={INTRO_POSTER}
         playsInline
-        preload="metadata"
+        preload="auto"
         onTimeUpdate={(e) => {
           const el = e.currentTarget;
           if (el.duration > 0) setProgress(Math.min(100, (el.currentTime / el.duration) * 100));
           setCaption(getCaptionAt(el.currentTime));
         }}
-        onEnded={finish}
-        onError={finish}
+        onEnded={() => finish(true)}
+        onError={() => {
+          // Do NOT permanently lock intro as seen if network glitched!
+          setLoadError(true);
+          setNeedsTap(true);
+        }}
       />
 
       <div className="intro-cine-shade" aria-hidden="true" />
@@ -156,7 +172,7 @@ export function IntroCinematic({ open, onFinish }: IntroCinematicProps) {
         <button
           type="button"
           className="intro-cine-btn skip"
-          onClick={finish}
+          onClick={() => finish(!loadError)}
           aria-label="Lewati video"
         >
           <span>Lewati</span>
@@ -164,17 +180,19 @@ export function IntroCinematic({ open, onFinish }: IntroCinematicProps) {
         </button>
       </div>
 
-      {/* Tap-to-play fallback only if browser blocked even muted autoplay */}
+      {/* Tap-to-play / Retry fallback (never permanently hides intro on transient error) */}
       {needsTap && (
         <button type="button" className="intro-cine-play" onClick={handleManualPlay}>
           <Play size={26} fill="currentColor" />
-          <span>Putar Video Intro</span>
+          <span>{loadError ? 'Coba Putar Lagi' : 'Putar Video Intro'}</span>
         </button>
       )}
 
       {/* Bottom warm subtitle + slim progress bar */}
       <div className="intro-cine-bottom">
-        <p className="intro-cine-caption">{caption}</p>
+        <p className="intro-cine-caption">
+          {loadError ? 'Video belum termuat. Ketuk tombol di tengah untuk coba lagi, atau tekan Lewati.' : caption}
+        </p>
         <div className="intro-cine-progress" aria-hidden="true">
           <i style={{ width: `${progress}%` }} />
         </div>

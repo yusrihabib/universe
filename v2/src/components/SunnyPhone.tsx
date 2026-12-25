@@ -5,6 +5,24 @@ import { NPCS } from '../data/npcs';
 
 const STICKERS = ['🙏', '😁', '❤️', '🙈', '🍲', '💪'];
 
+const WA_TEMPLATES_SUAMI = [
+  'Sayang, aku berangkat kerja dulu ya 🏍️',
+  'Udah sampai kantor, Neng 👍',
+  'Jangan lupa makan siang ya ❤️',
+  'Aku pulang sekarang, mau nitip apa?',
+  'Maaf agak telat pulang hari ini 🙏',
+  'Kangen kamu, semangat ya 🥰',
+];
+
+const WA_TEMPLATES_ISTRI = [
+  'Hati-hati di jalan ya, Aa ❤️',
+  'Bekal & sarapan udah siap 🍱',
+  'Jangan telat makan ya 🙏',
+  'Malam ini mau dimasakin apa?',
+  'Di rumah aman, semangat kerjanya! 💪',
+  'Aa pulang jam berapa nanti?',
+];
+
 export function SunnyPhone() {
   const activeModal = useGameStore((s) => s.activeModal);
   const setModal = useGameStore((s) => s.setModal);
@@ -38,6 +56,15 @@ export function SunnyPhone() {
     if (waChannel === 'japri') return m.channel === 'japri' && m.japriNpcId === japriNpcId;
     return m.channel === waChannel;
   });
+
+  useEffect(() => {
+    const openPartner = () => {
+      setTab('wa');
+      setWaChannel('pasangan');
+    };
+    window.addEventListener('olu:open-wa-partner', openPartner);
+    return () => window.removeEventListener('olu:open-wa-partner', openPartner);
+  }, []);
 
   useEffect(() => {
     if (activeModal === 'phone' && tab === 'wa' && waUnread > 0) {
@@ -196,7 +223,7 @@ export function SunnyPhone() {
                 {waChannel === 'japri' && (
                   <select
                     className="input"
-                    style={{ width: 'auto', padding: '4px 8px', fontSize: 12 }}
+                    style={{ width: 'auto', padding: '4px 8px', fontSize: 16 }}
                     value={japriNpcId}
                     onChange={(e) => setJapriNpcId(e.target.value)}
                   >
@@ -213,12 +240,18 @@ export function SunnyPhone() {
                 {filteredMsgs.length === 0 && (
                   <div className="wa-bubble sys">Belum ada pesan di ruang ini. Mulai sapa duluan yuk!</div>
                 )}
-                {filteredMsgs.map((m) => (
+                {filteredMsgs.map((m) => {
+                  const partnerRole = activeRole === 'suami' ? 'istri' : 'suami';
+                  const isMine =
+                    !m.isSystem &&
+                    (m.senderId === activeRole ||
+                      (!!m.isPlayer && m.senderId !== partnerRole && (!m.senderId || m.senderId === 'player')));
+                  return (
                   <div
                     key={m.id}
-                    className={`wa-bubble ${m.isSystem ? 'sys' : m.isPlayer ? 'me' : ''}`}
+                    className={`wa-bubble ${m.isSystem ? 'sys' : isMine ? 'me' : ''}`}
                   >
-                    {!m.isSystem && !m.isPlayer && <div className="wa-sender">{m.sender}</div>}
+                    {!m.isSystem && !isMine && <div className="wa-sender">{m.sender}</div>}
                     {m.deleted ? (
                       <em style={{ color: '#7A7A7A' }}>🚫 Pesan ini telah dihapus</em>
                     ) : m.sticker ? (
@@ -231,10 +264,25 @@ export function SunnyPhone() {
                       {m.readBy ? ` · Dibaca ${m.readBy} orang` : ''}
                     </span>
                   </div>
-                ))}
+                  );
+                })}
               </div>
 
               <div className="wa-composer">
+                {waChannel === 'pasangan' && (
+                  <div className="wa-templates" aria-label="Template pesan cepat">
+                    {(activeRole === 'suami' ? WA_TEMPLATES_SUAMI : WA_TEMPLATES_ISTRI).map((tpl) => (
+                      <button
+                        key={tpl}
+                        type="button"
+                        className="wa-tpl-btn"
+                        onClick={() => sendWaMessage(tpl, 'pasangan')}
+                      >
+                        {tpl}
+                      </button>
+                    ))}
+                  </div>
+                )}
                 <div style={{ display: 'flex', gap: 5, overflowX: 'auto' }}>
                   {STICKERS.map((st) => (
                     <button
@@ -259,7 +307,7 @@ export function SunnyPhone() {
                 >
                   <input
                     className="input"
-                    style={{ flex: 1, padding: '7px 10px', fontSize: 13 }}
+                    style={{ flex: 1, padding: '7px 10px', fontSize: 16 }}
                     value={draft}
                     onChange={(e) => setDraft(e.target.value)}
                     placeholder="Ketik pesan WA..."

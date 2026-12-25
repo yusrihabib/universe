@@ -30,8 +30,12 @@ import {
   applyV1MoneyDelta,
   dayFromClockMin,
   getV1WorldSnapshot,
+  isV1PartnerOnline,
+  JOB_TO_V1_SHIFT,
+  openV1Panel,
   phaseFromClockMin,
   pushV2StateToV1,
+  walkToV1Npc,
   type SharedV2State,
 } from '../bridge/v1Bridge';
 
@@ -352,7 +356,8 @@ function persist(state: SaveState | GameStore) {
   if (_hydratingFromWorld || !state.worldCode) return;
   const patch = toSharedV2(state);
   const clockMin = (Math.max(1, state.day) - 1) * 1440 + Math.round(state.clockMinutes ?? 420);
-  const sig = JSON.stringify({ w: state.worldCode, c: state.chapter, d: state.day, p: state.phase, m: clockMin, s: state.completedSceneIds.length, lc: state.loveCoins, f: state.flags, wa: state.waMessages.length, em: patch.emotions, hs: state.house, fp: !!state.pendingFurniture, s1: state.season1Completed, s2: state.season2Completed });
+  const lastWaId = state.waMessages[state.waMessages.length - 1]?.id ?? '';
+  const sig = JSON.stringify({ w: state.worldCode, c: state.chapter, d: state.day, p: state.phase, m: clockMin, s: state.completedSceneIds.length, lc: state.loveCoins, f: state.flags, wa: state.waMessages.length, waId: lastWaId, em: patch.emotions, hs: state.house, fp: !!state.pendingFurniture, s1: state.season1Completed, s2: state.season2Completed });
   if (sig === _lastPushedKey) return;
   _lastPushedKey = sig;
   pushV2StateToV1(patch, clockMin);
@@ -802,6 +807,7 @@ interface GameActions {
   applyJob: (jobId: string) => void;
   completeInterview: (jobId: string, score: number) => void;
   resolveOfficeEvent: (eventIdx: number, choiceIdx: number) => void;
+  completeV1WorkShift: () => void;
 
   // Cooking
   completeCooking: (recipeId: string, stars: 1 | 2 | 3) => void;
@@ -817,6 +823,7 @@ interface GameActions {
 
   // WA Sunny
   sendWaMessage: (text: string, channel: 'warga' | 'pasangan' | 'japri', japriNpcId?: string, sticker?: string) => void;
+  mergeSharedWaMessages: (incoming: WaMessage[]) => void;
   toggleWaMute: () => void;
   markWaRead: () => void;
 
@@ -997,6 +1004,37 @@ export const useGameStore = create<GameStore>((set, get) => ({
           if (s.weather === 'hujan') {
             modEmotions(s[s.activeRole], { lelah: 4 });
           }
+          // Walk the 3D character outside toward their real destination!
+          const myJobId = s[s.activeRole].career.jobId;
+          const jobMeta = myJobId ? JOB_TO_V1_SHIFT[myJobId] : null;
+          if (jobMeta) {
+            const walked = walkToV1Npc(jobMeta.bossNpc);
+            s.toast = {
+              id: ++toastSeq,
+              text: walked
+                ? `🚶 Berangkat ke ${jobMeta.placeLabel}! Karakter berjalan keluar rumah…`
+                : `Menuju ${jobMeta.placeLabel}. Tekan Lanjut untuk mulai kerja.`,
+              tone: 'good',
+            };
+          } else if (s.day >= 3 && s.day <= 7) {
+            const walked = walkToV1Npc('raka');
+            s.toast = {
+              id: ++toastSeq,
+              text: walked
+                ? '🚶 Berjalan ke Kantor Desa untuk melamar kerja / interview…'
+                : 'Waktunya melamar kerja! Tekan Lanjut untuk buka Karier.',
+              tone: 'info',
+            };
+          } else {
+            const walked = walkToV1Npc('sari');
+            s.toast = {
+              id: ++toastSeq,
+              text: walked
+                ? '🚶 Keluar rumah menyapa warga & keliling Desa Sunnyvale…'
+                : 'Selamat pagi! Keliling desa atau lanjutkan aktivitas harianmu.',
+              tone: 'good',
+            };
+          }
         }
       } else if (s.phase === 'berangkat') {
         s.phase = 'kerja';
@@ -1011,11 +1049,15 @@ export const useGameStore = create<GameStore>((set, get) => ({
           s.activeModal = 'career';
           s.toast = { id: ++toastSeq, text: 'Buka menu Karier untuk kirim CV atau jalani interview!', tone: 'info' };
         } else {
-          s.phase = 'sore';
-          s.clockMinutes = 1020;
-          if (!cal.isWeekend && (s.day < 8 || !s[s.activeRole].career.jobId)) {
-            bumpMission(s, (id) => id.startsWith('d_tepat_'));
-          }
+          // Stay in siang/kerja (11:00) instead of teleporting straight to sore!
+          s.clockMinutes = 660;
+          s.toast = {
+            id: ++toastSeq,
+            text: hasJob && s.day < 8
+              ? '☀️ Siang di Sunnyvale! Hari pertama masuk kerja mulai Hari 8 — jelajahi desa atau selesaikan misi.'
+              : '☀️ Siang di Sunnyvale! Selesaikan misi harian, jalan-jalan di desa, atau tekan Lanjut saat siap pulang.',
+            tone: 'info',
+          };
         }
       } else if (s.phase === 'kerja') {
         if (!cal.isWeekend && (s.suami.career.jobId || s.istri.career.jobId) && s.day >= 8 && !s.workedToday) {
@@ -2691,6 +2733,36 @@ export const useGameStore = create<GameStore>((set, get) => ({
     });
   },
 
+  completeV1WorkShift: () => {
+    set((prev) => {
+      if (prev.workedToday) return prev;
+      const s: SaveState = cloneState(prev);
+      s.workedToday = true;
+      s.officeEventsRemaining = 0;
+      s.officeMoodToday = 'baik';
+      s.officeSummaryToday = 'Menuntaskan shift kerja 3D langsung di lokasi';
+      if (s.phase === 'pagi' || s.phase === 'berangkat' || s.phase === 'kerja') {
+        s.phase = 'pulang';
+        s.clockMinutes = 975; // 16.15
+      }
+      if (s.suami.career.jobId) {
+        s.suami.career.daysWorkedTotal += 1;
+        s.suami.career.daysWorkedThisMonth += 1;
+        s.suami.career.performanceScore += 4;
+      }
+      if (s.istri.career.jobId) {
+        s.istri.career.daysWorkedTotal += 1;
+        s.istri.career.daysWorkedThisMonth += 1;
+        s.istri.career.performanceScore += 4;
+      }
+      bumpMission(s, (id) => id.startsWith('d_tepat_') || id.startsWith('w_kerja_'));
+      s.activeModal = null;
+      s.toast = { id: ++toastSeq, text: '🏢 Shift kerja 3D selesai! Waktunya pulang ke rumah.', tone: 'good' };
+      persist(s);
+      return s;
+    });
+  },
+
   completeCooking: (recipeId, stars) => {
     set((prev) => {
       const s: SaveState = cloneState(prev);
@@ -2901,7 +2973,16 @@ export const useGameStore = create<GameStore>((set, get) => ({
       if (src.npcRelations && typeof src.npcRelations === 'object') {
         base.npcRelations = { ...base.npcRelations, ...src.npcRelations };
       }
-      if (Array.isArray(src.waMessages) && src.waMessages.length > 0) base.waMessages = src.waMessages;
+      if (Array.isArray(src.waMessages) && src.waMessages.length > 0) {
+        const seen = new Set<string>();
+        const merged: WaMessage[] = [];
+        for (const msg of [...base.waMessages, ...src.waMessages]) {
+          if (!msg || !msg.id || seen.has(msg.id)) continue;
+          seen.add(msg.id);
+          merged.push(msg);
+        }
+        base.waMessages = merged.slice(-80);
+      }
       if (src.house && typeof src.house === 'object') {
         base.house = {
           ...base.house,
@@ -3011,7 +3092,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
       const sender = s[s.activeRole].name;
       pushWa(s, {
         sender,
-        senderId: 'player',
+        senderId: s.activeRole,
         text: finalText || sticker || '',
         sticker,
         isPlayer: true,
@@ -3020,17 +3101,31 @@ export const useGameStore = create<GameStore>((set, get) => ({
       });
       bumpMission(s, (id) => id.startsWith('d_chat_') || (channel === 'warga' && id.startsWith('d_warga_istri_')));
 
-      // Smart live reply!
+      // Smart live reply ONLY when partner is offline / solo!
       if (channel === 'pasangan') {
         const partner = s[s.activeRole === 'suami' ? 'istri' : 'suami'];
+        const partnerOnline = isV1PartnerOnline();
         modEmotions(partner, { rindu: -4 });
-        const reply =
-          partner.emotions.kesal >= 40
-            ? 'Oh. Iya.'
-            : sticker
-            ? 'Lucu banget stikernya hehe ❤️'
-            : 'Siap, nanti kita obrolin di rumah ya ❤️';
-        pushWa(s, { sender: partner.name, senderId: partner.role, text: reply, channel: 'pasangan' });
+        if (partnerOnline) {
+          s.toast = {
+            id: ++toastSeq,
+            text: `Pesan terkirim ke ${partner.name}!`,
+            tone: 'good',
+          };
+        } else {
+          const reply =
+            partner.emotions.kesal >= 40
+              ? 'Oh. Iya.'
+              : sticker
+              ? 'Lucu banget stikernya hehe ❤️'
+              : finalText.toLowerCase().includes('berangkat')
+              ? 'Hati-hati di jalan ya sayang, jangan lupa makan siang ❤️'
+              : finalText.toLowerCase().includes('pulang')
+              ? 'Siap, aku tunggu di rumah ya ❤️'
+              : 'Siap, nanti kita obrolin di rumah ya ❤️';
+          // Offline auto-reply is local-only (bot_ prefix is never synced to partner's device)
+          pushWa(s, { sender: partner.name, senderId: `bot_${partner.role}`, text: reply, channel: 'pasangan' });
+        }
       } else if (channel === 'warga') {
         const replies = [
           { sender: 'Bu Sari', senderId: 'sari', text: 'Alhamdulillah, sehat selalu ya kalian berdua 🙏' },
@@ -3053,6 +3148,37 @@ export const useGameStore = create<GameStore>((set, get) => ({
         }
       }
       persist(s);
+      return s;
+    });
+  },
+
+  mergeSharedWaMessages: (incoming) => {
+    if (!Array.isArray(incoming) || incoming.length === 0) return;
+    set((prev) => {
+      const existingIds = new Set(prev.waMessages.map((m) => m.id));
+      const newOnes = incoming.filter((m) => m && m.id && !existingIds.has(m.id));
+      if (newOnes.length === 0) return prev;
+
+      const s: SaveState = cloneState(prev);
+      s.waMessages = [...s.waMessages, ...newOnes].slice(-80);
+
+      const partnerRole = s.activeRole === 'suami' ? 'istri' : 'suami';
+      const relevant = newOnes.filter(
+        (m) => !m.isSystem && m.senderId !== s.activeRole && m.senderId !== 'player'
+      );
+      if (relevant.length > 0 && s.activeModal !== 'phone') {
+        s.waUnread = Math.min(99, s.waUnread + relevant.length);
+        const latest = relevant[relevant.length - 1];
+        const fromPartner = latest.senderId === partnerRole;
+        const snippet = latest.sticker ? latest.sticker : latest.text.slice(0, 42);
+        s.toast = {
+          id: ++toastSeq,
+          text: fromPartner
+            ? `💬 ${latest.sender}: "${snippet}"`
+            : `💬 Pesan baru dari ${latest.sender}`,
+          tone: 'info',
+        };
+      }
       return s;
     });
   },
@@ -3087,6 +3213,19 @@ export const useGameStore = create<GameStore>((set, get) => ({
   },
 
   doRoleMissionAction: (missionId) => {
+    // Chat missions: open the partner chat with templates; progress completes when a message is actually sent
+    if (missionId.includes('_chat_')) {
+      const cur = get();
+      const mm = cur.missions.find((x) => x.id === missionId);
+      if (!mm || mm.claimed || mm.progress >= mm.target) return;
+      set({
+        activeModal: 'phone',
+        waUnread: 0,
+        toast: { id: ++toastSeq, text: '💬 Pilih template pesan atau ketik sendiri untuk mengabari pasangan.', tone: 'info' },
+      });
+      setTimeout(() => window.dispatchEvent(new CustomEvent('olu:open-wa-partner')), 30);
+      return;
+    }
     set((prev) => {
       const s: SaveState = cloneState(prev);
       const m = s.missions.find((x) => x.id === missionId);
@@ -3095,28 +3234,67 @@ export const useGameStore = create<GameStore>((set, get) => ({
       m.progress = m.target;
       const me = s[s.activeRole];
       const partner = s[s.activeRole === 'suami' ? 'istri' : 'suami'];
+      // Close modal so player actually sees their 3D character move in the world!
+      s.activeModal = null;
 
       if (missionId.includes('_suami_motor_')) {
         modEmotions(me, { lelah: 2 });
         modEmotions(partner, { percaya: 3, rindu: -4 });
         bumpMission(s, (id) => id.startsWith('w_masak_suami_siaga_'));
-        s.toast = { id: ++toastSeq, text: '🏍️ Motor sudah dipanaskan & bensin aman! Siap antar-jemput & berangkat kerja. Klaim Koin Cinta!', tone: 'good' };
+        const walked = walkToV1Npc('darto');
+        s.toast = {
+          id: ++toastSeq,
+          text: walked
+            ? '🏍️ Keluar rumah memanaskan motor & mampir Pak Darto! Klaim Koin Cinta.'
+            : '🏍️ Motor sudah dipanaskan & bensin aman! Siap berangkat kerja.',
+          tone: 'good',
+        };
       } else if (missionId.includes('_suami_galon_')) {
         modEmotions(me, { lelah: 4 });
         modEmotions(partner, { percaya: 4, kesal: -5 });
         bumpMission(s, (id) => id.startsWith('w_masak_suami_siaga_'));
         s.toast = { id: ++toastSeq, text: '💪 Galon terpasang, token listrik aman, pintu terkunci rapi! Istri senang (KESAL -5, PERCAYA +4).', tone: 'good' };
+      } else if (missionId.includes('_suami_tetangga_')) {
+        const pool = ['darto', 'budi', 'raka'];
+        const target = pool[(s.day + s.completedSceneIds.length) % pool.length];
+        const npcName = NPCS.find((n) => n.id === target)?.name ?? 'tetangga';
+        const walked = walkToV1Npc(target);
+        s.toast = {
+          id: ++toastSeq,
+          text: walked
+            ? `🚶 Berjalan menghampiri ${npcName} di desa…`
+            : `🤝 Sapaan terkirim ke ${npcName}!`,
+          tone: 'good',
+        };
       } else if (missionId.includes('_istri_bekal_')) {
         modEmotions(me, { lelah: 2 });
         modEmotions(partner, { percaya: 3, rindu: -6 });
-        s.toast = { id: ++toastSeq, text: '🍱 Sarapan hangat & kotak bekal siap! Suami makin semangat berangkat (RINDU -6, PERCAYA +3).', tone: 'good' };
+        openV1Panel('recipes');
+        s.toast = { id: ++toastSeq, text: '🍱 Membuka dapur untuk menyiapkan sarapan & bekal hangat!', tone: 'good' };
+      } else if (missionId.includes('_masak_istri_sunda_')) {
+        modEmotions(partner, { rindu: -4, percaya: 2 });
+        openV1Panel('recipes');
+        s.toast = { id: ++toastSeq, text: '🍲 Membuka buku resep — masak hidangan Sunda di dapur!', tone: 'good' };
       } else if (missionId.includes('_istri_dapur_')) {
         modEmotions(partner, { percaya: 4 });
-        s.toast = { id: ++toastSeq, text: '📒 Stok beras/gas dicek & catatan dapur rapi! Keuangan rumah terjaga (PERCAYA +4).', tone: 'good' };
+        openV1Panel('fridge');
+        s.toast = { id: ++toastSeq, text: '📒 Mengecek isi kulkas & stok dapur rumah.', tone: 'good' };
       } else if (missionId.includes('_istri_rapi_')) {
         modEmotions(me, { lelah: 3, kesal: -5 });
         modEmotions(partner, { kesal: -4, rindu: -4 });
         s.toast = { id: ++toastSeq, text: '🧺 Ruang tamu rapi & jemuran terlipat wangi! Rumah terasa nyaman banget.', tone: 'good' };
+      } else if (missionId.includes('_istri_silaturahmi_')) {
+        const pool = ['sari', 'ratna', 'nina'];
+        const target = pool[(s.day + s.completedSceneIds.length) % pool.length];
+        const npcName = NPCS.find((n) => n.id === target)?.name ?? 'warga';
+        const walked = walkToV1Npc(target);
+        s.toast = {
+          id: ++toastSeq,
+          text: walked
+            ? `🚶 Berjalan menghampiri ${npcName} di desa…`
+            : `🤝 Bersilaturahmi dengan ${npcName}!`,
+          tone: 'good',
+        };
       } else {
         s.toast = { id: ++toastSeq, text: `Tugas "${m.title}" selesai! Tekan KLAIM untuk ambil hadiah.`, tone: 'good' };
       }

@@ -244,8 +244,10 @@ export function getMissionDirectAction(
       if (!s[s.activeRole].career.jobId) {
         return s.day >= 3
           ? { label: 'Buka Karier', action: { type: 'modal', modal: 'career' } }
-          : { label: 'Lanjut Waktu', action: { type: 'advance_phase' } };
+          : { label: 'Keliling Desa', action: { type: 'advance_phase' } };
       }
+      if (s.phase === 'pagi') return { label: 'Berangkat Kerja', action: { type: 'advance_phase' } };
+      if (s.phase === 'berangkat' || s.phase === 'kerja') return { label: 'Mulai Kerja', action: { type: 'advance_phase' } };
     }
     return { label: 'Lanjut Waktu', action: { type: 'advance_phase' } };
   }

@@ -51,6 +51,7 @@ export default function App() {
   const activeScene = useGameStore((s) => s.activeScene);
   const toast = useGameStore((s) => s.toast);
   const waUnread = useGameStore((s) => s.waUnread);
+  const worldCode = useGameStore((s) => s.worldCode);
 
   const advancePhase = useGameStore((s) => s.advancePhase);
   const sleepNextDay = useGameStore((s) => s.sleepNextDay);
@@ -114,6 +115,9 @@ export default function App() {
         useGameStore.getState().syncRoleMissions(detectedRole);
       };
 
+      let activeShiftId: string | null = null;
+      let activeShiftStartXp = 0;
+
       const checkScreen = () => {
         const h = b.H.getState() as {
           screen: string;
@@ -121,7 +125,7 @@ export default function App() {
           menu?: unknown;
           dialog?: unknown;
           build?: { on?: boolean };
-          shift?: unknown;
+          shift?: string | null;
           cook?: unknown;
           chapter?: unknown;
           fishing?: unknown;
@@ -129,6 +133,21 @@ export default function App() {
           view?: string;
         };
         const isGame = h.screen === 'game';
+        const curShift = typeof h.shift === 'string' && h.shift ? h.shift : null;
+        if (isGame) {
+          const jobsMap = (b.cj.getState().me as { jobs?: Record<string, number> } | null)?.jobs ?? {};
+          if (curShift && curShift !== activeShiftId) {
+            activeShiftId = curShift;
+            activeShiftStartXp = jobsMap[curShift] ?? 0;
+          } else if (!curShift && activeShiftId) {
+            const afterXp = jobsMap[activeShiftId] ?? 0;
+            if (afterXp > activeShiftStartXp) {
+              useGameStore.getState().completeV1WorkShift();
+            }
+            activeShiftId = null;
+            activeShiftStartXp = 0;
+          }
+        }
         const blocking = !!(
           h.panel ||
           h.build?.on ||
@@ -154,7 +173,18 @@ export default function App() {
         if (b.H.getState().screen === 'game') syncPlayerFromV1();
       });
       unsubV = b.V.subscribe(() => {
-        if (b.H.getState().screen === 'game') syncPlayerFromV1();
+        if (b.H.getState().screen !== 'game') return;
+        // Merge partner WA messages first so incoming ones raise the red-dot notification
+        try {
+          const vs = b.V.getState() as { v2?: { waMessages?: unknown[] } };
+          const incoming = vs.v2?.waMessages;
+          if (Array.isArray(incoming) && incoming.length) {
+            useGameStore.getState().mergeSharedWaMessages(incoming as never[]);
+          }
+        } catch {
+          // ignore
+        }
+        syncPlayerFromV1();
       });
       return true;
     };
@@ -207,13 +237,13 @@ export default function App() {
   // New 15s intro video: plays once on entering the live 3D world + replay listener
   useEffect(() => {
     if (!inV1Game) return;
-    if (!hasSeenIntro()) {
+    if (worldCode && !hasSeenIntro(worldCode)) {
       setShowIntro(true);
     }
     const onReplay = () => setShowIntro(true);
     window.addEventListener('olu:replay-intro', onReplay);
     return () => window.removeEventListener('olu:replay-intro', onReplay);
-  }, [inV1Game]);
+  }, [inV1Game, worldCode]);
 
   // Keep bright red circular notification dot synced on HP icon & SunnyPhone WA tile
   useEffect(() => {
@@ -432,7 +462,7 @@ export default function App() {
       {!showIntro && <SpotlightTour />}
 
       {/* Opening 15s Cinematic Intro Video */}
-      <IntroCinematic open={showIntro} onFinish={() => setShowIntro(false)} />
+      <IntroCinematic open={showIntro} worldCode={worldCode} onFinish={() => setShowIntro(false)} />
     </div>
   );
 }
