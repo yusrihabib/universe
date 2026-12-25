@@ -1,7 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bell, BellOff, Mail, Music, Receipt, Send, X } from 'lucide-react';
+import { Bell, BellOff, Mail, Music, Receipt, Send, ShoppingBag, X } from 'lucide-react';
 import { formatClock, formatRp, useGameStore } from '../store/useGameStore';
 import { NPCS } from '../data/npcs';
+import {
+  getV1PartnerStatus,
+  getV1SharedWaMessages,
+  openV1PanelDirect,
+  subscribeV1PartnerStatus,
+  type PartnerPresenceStatus,
+} from '../bridge/v1Bridge';
 
 const STICKERS = ['🙏', '😁', '❤️', '🙈', '🍲', '💪'];
 
@@ -34,6 +41,7 @@ export function SunnyPhone() {
   const markWaRead = useGameStore((s) => s.markWaRead);
   const toggleWaMute = useGameStore((s) => s.toggleWaMute);
   const sendWaMessage = useGameStore((s) => s.sendWaMessage);
+  const mergeSharedWaMessages = useGameStore((s) => s.mergeSharedWaMessages);
   const paySlips = useGameStore((s) => s.paySlips);
   const mailbox = useGameStore((s) => s.mailbox);
   const collectMailbox = useGameStore((s) => s.collectMailbox);
@@ -46,6 +54,7 @@ export function SunnyPhone() {
   const [japriNpcId, setJapriNpcId] = useState<string>('sari');
   const [draft, setDraft] = useState('');
   const [radioPlaying, setRadioPlaying] = useState(false);
+  const [partnerStatus, setPartnerStatus] = useState<PartnerPresenceStatus>(() => getV1PartnerStatus());
 
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -62,9 +71,30 @@ export function SunnyPhone() {
       setTab('wa');
       setWaChannel('pasangan');
     };
+    const w = window as unknown as { __oluOpenWaPartner?: boolean };
+    if (activeModal === 'phone' && w.__oluOpenWaPartner) {
+      w.__oluOpenWaPartner = false;
+      openPartner();
+    }
     window.addEventListener('olu:open-wa-partner', openPartner);
     return () => window.removeEventListener('olu:open-wa-partner', openPartner);
-  }, []);
+  }, [activeModal]);
+
+  // Live partner online/offline presence + immediate WA pull whenever phone is open
+  useEffect(() => {
+    if (activeModal !== 'phone') return;
+    const unsub = subscribeV1PartnerStatus(setPartnerStatus);
+    const pullLatest = () => {
+      const incoming = getV1SharedWaMessages();
+      if (incoming.length) mergeSharedWaMessages(incoming);
+    };
+    pullLatest();
+    const iv = setInterval(pullLatest, 2500);
+    return () => {
+      unsub();
+      clearInterval(iv);
+    };
+  }, [activeModal, mergeSharedWaMessages]);
 
   useEffect(() => {
     if (activeModal === 'phone' && tab === 'wa' && waUnread > 0) {
@@ -95,6 +125,13 @@ export function SunnyPhone() {
   if (activeModal !== 'phone') return null;
 
   const uncollectedMail = mailbox.filter((m) => !m.collected).length;
+  const partnerSubtitle = partnerStatus.online
+    ? partnerStatus.area
+      ? `🟢 Online · di ${partnerStatus.area}`
+      : '🟢 Online · Langsung ke HP pasangan'
+    : partnerStatus.hasPartner
+    ? '⚪ Offline · Balasan otomatis siaga'
+    : '⚪ Belum gabung · Bot siaga';
 
   return (
     <div className="modal-backdrop" onClick={() => setModal(null)}>
@@ -121,13 +158,34 @@ export function SunnyPhone() {
                   ? 'Kotak Surat Hadiah'
                   : 'Radio Rumah'}
               </strong>
-              <small>
+              <small style={tab === 'wa' && waChannel === 'pasangan' && partnerStatus.online ? { color: '#C8FFE4', opacity: 1 } : undefined}>
                 {tab === 'wa' && waChannel === 'warga'
                   ? 'Bu Sari, Pak Budi, Nina, Raka, Bu Mimin, +4'
+                  : tab === 'wa' && waChannel === 'pasangan'
+                  ? partnerSubtitle
                   : 'SunnyPhone'}
               </small>
             </div>
-            <div style={{ display: 'flex', gap: 6 }}>
+            <div style={{ display: 'flex', gap: 5, alignItems: 'center', flexShrink: 0 }}>
+              <button
+                className="btn sm"
+                style={{
+                  minHeight: 32,
+                  padding: '4px 8px',
+                  fontSize: 11.5,
+                  background: 'rgba(255,255,255,0.16)',
+                  color: '#FFFDF8',
+                  borderColor: 'rgba(255,255,255,0.35)',
+                  boxShadow: 'none',
+                }}
+                onClick={() => {
+                  setModal(null);
+                  openV1PanelDirect('phone');
+                }}
+                title="Buka SakuBank, Shoppy, DANA & GoPay"
+              >
+                <ShoppingBag size={13} /> Bank
+              </button>
               {tab === 'wa' && (
                 <button
                   className="btn icon-close"
@@ -212,7 +270,7 @@ export function SunnyPhone() {
                   className={`btn sm ${waChannel === 'pasangan' ? 'rose' : ''}`}
                   onClick={() => setWaChannel('pasangan')}
                 >
-                  {partnerName}
+                  {partnerStatus.online ? '🟢 ' : ''}{partnerName}
                 </button>
                 <button
                   className={`btn sm ${waChannel === 'japri' ? 'primary' : ''}`}

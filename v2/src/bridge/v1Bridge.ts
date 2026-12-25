@@ -41,12 +41,19 @@ interface V1Bridge {
     subscribe: (fn: () => void) => () => void;
   };
   lj: {
-    getState: () => { partner: { nick: string; name: string } | null; online?: boolean };
+    getState: () => {
+      partner: { nick: string; name: string } | null;
+      online?: boolean;
+      connected?: boolean;
+      area?: string;
+      act?: string;
+    };
     subscribe: (fn: () => void) => () => void;
   };
   Y: (op: Record<string, unknown>, cb?: (ok: boolean) => void) => void;
   U: (msg: string, icon?: string) => void;
   pj: (panel: string | null, data?: unknown) => void;
+  Xs?: (placeId: string) => void;
   $e?: (npcId: string) => void;
 }
 
@@ -60,6 +67,30 @@ export function getV1Bridge(): V1Bridge | null {
   return window.__OLU_BRIDGE__ ?? null;
 }
 
+// Allows explicit buttons inside v2 HP / Jurnal to open the classic v1 panel without being intercepted
+let _v1PanelBypass: string | null = null;
+
+export function getV1PanelBypass(): string | null {
+  return _v1PanelBypass;
+}
+
+export function setV1PanelBypass(panel: string | null): void {
+  _v1PanelBypass = panel;
+}
+
+export function openV1PanelDirect(panel: string, data?: unknown): boolean {
+  const b = getV1Bridge();
+  if (!b || b.H.getState().screen !== 'game') return false;
+  try {
+    _v1PanelBypass = panel;
+    b.pj(panel, data);
+    return true;
+  } catch {
+    _v1PanelBypass = null;
+    return false;
+  }
+}
+
 export type V1ShiftId = 'kantor' | 'barista' | 'florist' | 'kasir';
 
 export const JOB_TO_V1_SHIFT: Record<string, { shiftId: V1ShiftId; bossNpc: string; placeLabel: string }> = {
@@ -70,13 +101,61 @@ export const JOB_TO_V1_SHIFT: Record<string, { shiftId: V1ShiftId; bossNpc: stri
   supermarket: { shiftId: 'kasir', bossNpc: 'ratna', placeLabel: 'Supermarket Bu Ratna' },
 };
 
-export function isV1PartnerOnline(): boolean {
+export interface PartnerPresenceStatus {
+  hasPartner: boolean;
+  online: boolean;
+  connected: boolean;
+  area: string;
+  act: string;
+}
+
+export function getV1PartnerStatus(): PartnerPresenceStatus {
   const b = getV1Bridge();
-  if (!b) return false;
+  if (!b) return { hasPartner: false, online: false, connected: false, area: '', act: '' };
   try {
-    return Boolean(b.lj.getState()?.online);
+    const st = b.lj.getState();
+    const members = b.V.getState()?.members;
+    const memberCount = members ? Object.keys(members).length : 0;
+    return {
+      hasPartner: Boolean(st?.partner || memberCount >= 2),
+      online: Boolean(st?.online),
+      connected: Boolean(st?.connected),
+      area: typeof st?.area === 'string' ? st.area : '',
+      act: typeof st?.act === 'string' ? st.act : '',
+    };
   } catch {
-    return false;
+    return { hasPartner: false, online: false, connected: false, area: '', act: '' };
+  }
+}
+
+export function subscribeV1PartnerStatus(cb: (status: PartnerPresenceStatus) => void): () => void {
+  const b = getV1Bridge();
+  if (!b) {
+    cb(getV1PartnerStatus());
+    return () => {};
+  }
+  const emit = () => cb(getV1PartnerStatus());
+  emit();
+  const unsubLj = b.lj.subscribe(emit);
+  const unsubV = b.V.subscribe(emit);
+  return () => {
+    unsubLj();
+    unsubV();
+  };
+}
+
+export function isV1PartnerOnline(): boolean {
+  return getV1PartnerStatus().online;
+}
+
+export function getV1SharedWaMessages(): WaMessage[] {
+  const b = getV1Bridge();
+  if (!b) return [];
+  try {
+    const incoming = b.V.getState()?.v2?.waMessages;
+    return Array.isArray(incoming) ? incoming : [];
+  } catch {
+    return [];
   }
 }
 
@@ -86,6 +165,18 @@ export function walkToV1Npc(npcId: string): boolean {
   if (!b || b.H.getState().screen !== 'game' || typeof b.$e !== 'function') return false;
   try {
     b.$e(npcId);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Walk the live 3D character to a village place pin (e.g. 'rumah', 'kantor', 'taman'). */
+export function walkToV1Place(placeId: string): boolean {
+  const b = getV1Bridge();
+  if (!b || b.H.getState().screen !== 'game' || typeof b.Xs !== 'function') return false;
+  try {
+    b.Xs(placeId);
     return true;
   } catch {
     return false;
@@ -169,6 +260,50 @@ export function applyV1MoneyDelta(opts: {
   });
 }
 
+function slimWaMessagesForSync(localMessages: WaMessage[], limit = 24) {
+  const remote = getV1SharedWaMessages();
+  const byId = new Map<string, WaMessage>();
+  for (const m of remote) {
+    if (m?.id && !String(m.senderId ?? '').startsWith('bot_')) byId.set(m.id, m);
+  }
+  for (const m of localMessages) {
+    if (m?.id && !String(m.senderId ?? '').startsWith('bot_')) byId.set(m.id, m);
+  }
+  const merged = Array.from(byId.values());
+  // Keep latest partner messages safely even when Grup Warga is busy
+  const partnerMsgs = merged.filter((m) => m.channel === 'pasangan').slice(-Math.ceil(limit * 0.65));
+  const partnerIds = new Set(partnerMsgs.map((m) => m.id));
+  const otherMsgs = merged.filter((m) => !partnerIds.has(m.id)).slice(-(limit - partnerMsgs.length));
+  const combinedIds = new Set([...partnerMsgs, ...otherMsgs].map((m) => m.id));
+  return merged
+    .filter((m) => combinedIds.has(m.id))
+    .slice(-limit)
+    .map((m) => ({
+      id: m.id,
+      sender: m.sender,
+      senderId: m.senderId,
+      text: (m.text ?? '').slice(0, 180),
+      channel: m.channel,
+      day: m.day,
+      time: m.time,
+      ...(m.isSystem ? { isSystem: true } : {}),
+      ...(m.japriNpcId ? { japriNpcId: m.japriNpcId } : {}),
+      ...(m.sticker ? { sticker: m.sticker } : {}),
+    }));
+}
+
+/**
+ * Ultra-lightweight (<3 KB) WA-only sync so partner chat messages broadcast
+ * instantaneously via Supabase Realtime and are never dropped by size limits.
+ */
+export function pushWaMessagesFastToV1(waMessages: WaMessage[]) {
+  const b = getV1Bridge();
+  if (!b || b.H.getState().screen !== 'game') return;
+  const slim = slimWaMessagesForSync(waMessages, 24);
+  if (!slim.length) return;
+  b.Y({ t: 'v2State', patch: { waMessages: slim } });
+}
+
 /**
  * Push compact v2 story state patch into the shared world doc (`doc.v2`),
  * optionally advancing the shared 3D world clock (`doc.clock.min`).
@@ -180,21 +315,7 @@ export function pushV2StateToV1(patch: Partial<SharedV2State>, setClockMin?: num
 
   const slimPatch: Record<string, unknown> = { ...patch };
   if (Array.isArray(patch.waMessages)) {
-    slimPatch.waMessages = patch.waMessages
-      .filter((m) => !String(m.senderId ?? '').startsWith('bot_'))
-      .slice(-20)
-      .map((m) => ({
-      id: m.id,
-      sender: m.sender,
-      senderId: m.senderId,
-      text: m.text.slice(0, 180),
-      channel: m.channel,
-      day: m.day,
-      time: m.time,
-      ...(m.isSystem ? { isSystem: true } : {}),
-      ...(m.japriNpcId ? { japriNpcId: m.japriNpcId } : {}),
-      ...(m.sticker ? { sticker: m.sticker } : {}),
-    }));
+    slimPatch.waMessages = slimWaMessagesForSync(patch.waMessages, 24);
   }
   if (Array.isArray(patch.missions)) {
     slimPatch.missions = patch.missions.slice(0, 20);
@@ -208,12 +329,16 @@ export function pushV2StateToV1(patch: Partial<SharedV2State>, setClockMin?: num
     op.setClockMin = Math.round(setClockMin);
   }
 
-  // Respect Supabase Edge Function 16 KB limit
+  // Respect Supabase Edge Function 16 KB limit without ever dropping partner WA messages
   try {
-    const size = JSON.stringify(op).length;
-    if (size > 14000) {
-      delete slimPatch.waMessages;
+    if (JSON.stringify(op).length > 14000) {
       delete slimPatch.missions;
+      if (Array.isArray(patch.waMessages)) {
+        slimPatch.waMessages = slimWaMessagesForSync(patch.waMessages, 12);
+      }
+    }
+    if (JSON.stringify(op).length > 14000) {
+      delete slimPatch.furnitureProposals;
     }
   } catch {
     return;

@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { ArrowRight, BookOpen, CheckCircle2, ChefHat, Sparkles, Target, X } from 'lucide-react';
+import { ArrowRight, BookOpen, CheckCircle2, ChefHat, MapPin, Sparkles, Target, X } from 'lucide-react';
 import { formatRp, useGameStore } from '../store/useGameStore';
 import { CHAPTERS_ALL } from '../data/chapters';
 import { ROLE_DUTY_SUMMARY } from '../data/dailyContent';
+import { openV1PanelDirect } from '../bridge/v1Bridge';
 import {
   getMissionDirectAction,
   getNextStepGuide,
@@ -114,6 +115,16 @@ export function MissionsModal() {
               </button>
               <button className="btn sm" onClick={() => setModal('cooking')}>
                 <ChefHat size={14} /> Dapur
+              </button>
+              <button
+                className="btn sm"
+                onClick={() => {
+                  setModal(null);
+                  openV1PanelDirect('missions');
+                }}
+                title="Lihat misi jelajah desa 3D"
+              >
+                <MapPin size={14} /> Misi Desa
               </button>
             </div>
             <small style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)' }}>

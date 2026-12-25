@@ -441,6 +441,9 @@ body:has(#root .hud .panel-wrap) #root .hud .br {
   padding: 6px 12px;
   font-size: 12.5px;
   border-radius: 11px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  overflow-wrap: normal;
 }
 
 #v2-root .btn.full {
@@ -551,6 +554,7 @@ body:has(#root .hud .panel-wrap) #root .hud .br {
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   padding: 13px 15px 18px;
   display: grid;
   gap: 10px;
@@ -591,6 +595,9 @@ body:has(#root .hud .panel-wrap) #root .hud .br {
   display: grid;
   gap: 6px;
   font-size: 14px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: break-word;
 }
 
 #v2-root .sub-card.highlight {

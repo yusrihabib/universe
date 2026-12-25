@@ -52,6 +52,31 @@ export function CareerModal() {
         </div>
 
         <div className="modal-body">
+          {/* Clear Career Timeline Banner (Hari 1-2 vs Hari 3-7 vs Hari 8+) */}
+          <div
+            className="sub-card"
+            style={{
+              background: day <= 2 ? '#FFF6E8' : day <= 7 ? '#EEF4FA' : '#EEF6EC',
+              borderColor: day <= 2 ? '#D5A22E' : day <= 7 ? '#5A96BA' : '#6C9A5E',
+              gap: 3,
+            }}
+          >
+            <strong style={{ fontFamily: 'var(--v2-display)', fontSize: 13 }}>
+              {day <= 2
+                ? '🏡 Tahap 1 (Hari 1–2): Adaptasi & Kenalan Desa'
+                : day <= 7
+                ? '📋 Tahap 2 (Hari 3–7): Lamar Kerja & Interview'
+                : '🏢 Tahap 3 (Hari 8+): Karier & Shift Kerja Aktif'}
+            </strong>
+            <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', lineHeight: 1.35 }}>
+              {day <= 2
+                ? 'Fokus beres rumah & kenalan warga dulu. Kirim CV mulai Hari 3 dan hari pertama masuk kerja dimulai Hari 8.'
+                : day <= 7
+                ? 'Kirim CV (maks 3 tempat/hari) & ikuti interview. Setelah diterima, hari pertama masuk kerja resmi dimulai di Hari 8!'
+                : 'Setiap pagi berangkat kerja ke lokasi, lalu pilih selesaikan kejadian kantor atau langsung main Shift Kerja 3D.'}
+            </div>
+          </div>
+
           {/* Active 3-Event Office Shift Runner */}
           {officeEventsRemaining > 0 && char.career.jobId ? (
             <div className="sub-card highlight">
@@ -186,6 +211,21 @@ export function CareerModal() {
                 <div>Status: <b>{char.career.probationDone ? 'Karyawan Tetap' : `Masa Percobaan (${char.career.daysWorkedTotal}/14 hari)`}</b></div>
                 <div>Skor Kinerja Promosi: <b>{char.career.performanceScore}</b> (Senior: 20 hari &amp; 15 poin · Supervisor: 45 hari &amp; 35 poin)</div>
               </div>
+              {JOB_TO_V1_SHIFT[char.career.jobId] && (
+                <button
+                  className="btn sage full"
+                  style={{ marginTop: 8 }}
+                  onClick={() => {
+                    const meta = JOB_TO_V1_SHIFT[char.career.jobId as string];
+                    setModal(null);
+                    if (!startV1Shift(meta.shiftId)) {
+                      showToast('Mini-game kerja 3D belum siap, coba lagi saat sudah di dalam dunia.', 'info');
+                    }
+                  }}
+                >
+                  🎮 Main Shift Kerja 3D di {JOB_TO_V1_SHIFT[char.career.jobId].placeLabel}
+                </button>
+              )}
             </div>
           ) : (
             /* CV Builder & Job Board */

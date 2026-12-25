@@ -206,13 +206,68 @@ export function getNextStepGuide(s: SaveState): NextStepGuide {
   // 9. Active workday / weekend progression (Musim 1 & Musim 2)
   if (!s.season2Completed && s.day < 280) {
     const nextStory = getNextStoryUnlockDay(s.day);
+    const hasJob = Boolean(me.career.jobId);
+    let stageBadge = 'Karier Aktif';
+    let nextLabel = 'Lanjut Waktu';
+    let detailText = '';
+
+    if (cal.isWeekend) {
+      stageBadge = 'Akhir Pekan';
+      nextLabel = 'Aktivitas Akhir Pekan';
+      detailText = 'Pilih kegiatan akhir pekan (pasar pagi, kerja bakti, taman, atau istirahat) untuk kurangi lelah & rindu.';
+    } else if (s.day <= 2) {
+      stageBadge = 'Adaptasi & Kenalan';
+      nextLabel =
+        s.phase === 'pagi'
+          ? 'Keliling Desa'
+          : s.phase === 'berangkat'
+          ? 'Aktivitas Siang'
+          : s.phase === 'kerja'
+          ? 'Pulang ke Rumah'
+          : 'Obrolan Sore';
+      detailText =
+        'Hari 1–2 fokus adaptasi rumah & kenalan warga. Lowongan kerja resmi dibuka mulai Hari 3!';
+    } else if (s.day <= 7) {
+      stageBadge = hasJob ? 'Siap Masuk H8' : 'Cari Kerja (H3–7)';
+      nextLabel =
+        s.phase === 'pagi'
+          ? hasJob
+            ? 'Persiapan Kerja'
+            : 'Ke Kantor Desa'
+          : s.phase === 'berangkat'
+          ? hasJob
+            ? 'Siang di Desa'
+            : 'Lamar / Interview'
+          : s.phase === 'kerja'
+          ? 'Pulang ke Rumah'
+          : 'Obrolan Sore';
+      detailText = hasJob
+        ? 'Kamu sudah diterima kerja! Hari pertama masuk kerja resmi dimulai di Hari 8 — jelajahi desa atau selesaikan misi.'
+        : 'Hari 3–7 adalah masa kirim CV & interview di Kantor Desa. Masuk kerja resmi dimulai di Hari 8!';
+    } else {
+      stageBadge = hasJob ? 'Karier Aktif' : 'Cari Kerja';
+      nextLabel =
+        s.phase === 'pagi'
+          ? hasJob
+            ? 'Berangkat Kerja'
+            : 'Keliling Desa'
+          : s.phase === 'berangkat'
+          ? hasJob
+            ? 'Mulai Shift Kerja'
+            : 'Aktivitas Siang'
+          : s.phase === 'kerja'
+          ? 'Pulang Kerja'
+          : 'Obrolan Sore';
+      detailText = hasJob
+        ? `Jalani kerja kantor atau Shift Kerja 3D langsung di lokasi${nextStory ? `. Cerita utama berikutnya di Hari ${nextStory}.` : '.'}`
+        : `Buka menu Karier untuk melamar kerja, atau lanjutkan rutinitas hari ini${nextStory ? `. Cerita berikutnya: Hari ${nextStory}.` : '.'}`;
+    }
+
     return {
-      shortLabel: cal.isWeekend ? 'Aktivitas Akhir Pekan' : `Lanjut: ${s.phase === 'pagi' ? 'Berangkat' : s.phase === 'berangkat' ? 'Kerja' : s.phase === 'kerja' ? 'Pulang' : 'Obrolan'}`,
-      title: cal.isWeekend ? 'Akhir Pekan Bersama' : `Bab ${s.chapter}: Jalani Rutinitas Hari ${s.day}`,
-      detail: cal.isWeekend
-        ? 'Pilih kegiatan akhir pekan (pasar pagi, kerja bakti, taman, atau istirahat) untuk kurangi lelah & rindu.'
-        : `Tekan tombol waktu untuk lanjut aktivitas hari ini${nextStory ? `. Cerita utama berikutnya ada di Hari ${nextStory}.` : '.'}`,
-      ctaLabel: 'Lanjut Waktu →',
+      shortLabel: cal.isWeekend ? 'Aktivitas Akhir Pekan' : `${nextLabel} · ${stageBadge}`,
+      title: cal.isWeekend ? 'Akhir Pekan Bersama' : `Bab ${s.chapter} (${stageBadge}) · Hari ${s.day}`,
+      detail: detailText,
+      ctaLabel: `${nextLabel} →`,
       tone: 'story',
       action: { type: 'advance_phase' },
     };

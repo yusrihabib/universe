@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
+import { Component, useEffect, useState, type ReactNode } from 'react';
 import { Sparkles, User, X } from 'lucide-react';
 import { formatRp, useGameStore } from './store/useGameStore';
 import {
   getV1Bridge,
+  getV1PanelBypass,
+  setV1PanelBypass,
   syncV2FurnitureToV1,
   syncV2KitchenToV1,
   syncV2YardToV1,
@@ -22,6 +24,20 @@ import { EmotionsModal, moodDotColor } from './components/EmotionsModal';
 import { FloatingJoystick } from './components/FloatingJoystick';
 import { hasSeenIntro, IntroCinematic } from './components/IntroCinematic';
 import { getNextStepGuide, type GuideActionType } from './data/guidance';
+
+class ModalErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean }> {
+  state = { hasError: false };
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+  componentDidCatch() {
+    useGameStore.getState().setModal(null);
+  }
+  render() {
+    if (this.state.hasError) return null;
+    return this.props.children;
+  }
+}
 
 const PHASE_LABEL: Record<string, string> = {
   pagi: 'Pagi',
@@ -117,25 +133,48 @@ export default function App() {
 
       let activeShiftId: string | null = null;
       let activeShiftStartXp = 0;
+      let activeDialogNpc: string | null = null;
+      let activeCookId: string | null = null;
+      let activeCookToastIds = new Set<number>();
+      let activePanelName: string | null = null;
 
       const checkScreen = () => {
         const h = b.H.getState() as {
           screen: string;
           panel: string | null;
           menu?: unknown;
-          dialog?: unknown;
+          dialog?: string | null;
           build?: { on?: boolean };
           shift?: string | null;
-          cook?: unknown;
+          cook?: string | null;
+          toasts?: Array<{ id?: number; icon?: string }>;
           chapter?: unknown;
           fishing?: unknown;
           travel?: boolean;
           view?: string;
         };
         const isGame = h.screen === 'game';
-        const curShift = typeof h.shift === 'string' && h.shift ? h.shift : null;
+
+        // 1) Unified UI: route main HP & Jurnal icons directly into v2 SunnyPhone / Jurnal
         if (isGame) {
+          const bypass = getV1PanelBypass();
+          if (h.panel === 'phone' && bypass !== 'phone') {
+            b.H.setState({ panel: null });
+            useGameStore.getState().setModal('phone');
+            return;
+          }
+          if (h.panel === 'missions' && bypass !== 'missions') {
+            b.H.setState({ panel: null });
+            useGameStore.getState().setModal('missions');
+            return;
+          }
+          if (!h.panel && bypass) {
+            setV1PanelBypass(null);
+          }
+
+          // 2) Real 3D mission completions (shift, NPC dialog, 3D cooking, fridge check)
           const jobsMap = (b.cj.getState().me as { jobs?: Record<string, number> } | null)?.jobs ?? {};
+          const curShift = typeof h.shift === 'string' && h.shift ? h.shift : null;
           if (curShift && curShift !== activeShiftId) {
             activeShiftId = curShift;
             activeShiftStartXp = jobsMap[curShift] ?? 0;
@@ -147,7 +186,42 @@ export default function App() {
             activeShiftId = null;
             activeShiftStartXp = 0;
           }
+
+          const curDialog = typeof h.dialog === 'string' && h.dialog ? h.dialog : null;
+          if (curDialog) {
+            activeDialogNpc = curDialog;
+          } else if (!curDialog && activeDialogNpc) {
+            const finishedNpc = activeDialogNpc;
+            activeDialogNpc = null;
+            useGameStore.getState().completeV1NpcDialog(finishedNpc);
+          }
+
+          const curCook = typeof h.cook === 'string' && h.cook ? h.cook : null;
+          const curToasts = Array.isArray(h.toasts) ? h.toasts : [];
+          if (curCook && curCook !== activeCookId) {
+            activeCookId = curCook;
+            activeCookToastIds = new Set(
+              curToasts.map((t) => (typeof t.id === 'number' ? t.id : -1))
+            );
+          } else if (!curCook && activeCookId) {
+            const cooked = curToasts.some(
+              (t) =>
+                (t.icon === 'cook' || t.icon === 'basket') &&
+                !activeCookToastIds.has(typeof t.id === 'number' ? t.id : -1)
+            );
+            activeCookId = null;
+            activeCookToastIds = new Set();
+            if (cooked) {
+              useGameStore.getState().completeV1Cooking();
+            }
+          }
+
+          if (activePanelName === 'fridge' && h.panel !== 'fridge') {
+            useGameStore.getState().completeV1FridgeCheck();
+          }
+          activePanelName = h.panel ?? null;
         }
+
         const blocking = !!(
           h.panel ||
           h.build?.on ||
@@ -234,16 +308,21 @@ export default function App() {
     return () => clearTimeout(t);
   }, [toast, clearToast]);
 
-  // New 15s intro video: plays once on entering the live 3D world + replay listener
+  // Manual replay listener (from Jurnal -> Cerita -> Putar Video Intro)
   useEffect(() => {
     if (!inV1Game) return;
-    if (worldCode && !hasSeenIntro(worldCode)) {
-      setShowIntro(true);
-    }
     const onReplay = () => setShowIntro(true);
     window.addEventListener('olu:replay-intro', onReplay);
     return () => window.removeEventListener('olu:replay-intro', onReplay);
-  }, [inV1Game, worldCode]);
+  }, [inV1Game]);
+
+  // New 15s intro video: plays once per world AFTER invite code / blocking v1 dialogs close
+  useEffect(() => {
+    if (!inV1Game || v1UiBlocking || !worldCode) return;
+    if (!hasSeenIntro(worldCode)) {
+      setShowIntro(true);
+    }
+  }, [inV1Game, v1UiBlocking, worldCode]);
 
   // Keep bright red circular notification dot synced on HP icon & SunnyPhone WA tile
   useEffect(() => {
@@ -393,16 +472,20 @@ export default function App() {
       {/* Floating Virtual Analog Joystick — hidden until user touches/drags the 3D canvas */}
       <FloatingJoystick enabled={hudVisible} />
 
-      {/* Modals & Bottom Sheets (only one open at a time) */}
-      <EmotionsModal />
-      <SunnyPhone />
-      <CareerModal />
-      <CookingModal />
-      <MissionsModal />
-      <FurnitureModal />
-      <BudgetModal />
-      <NpcModal />
-      <Season2Modals />
+      {/* Conditionally Mounted Modals (0 idle render cost while playing 3D, protected by ErrorBoundary) */}
+      <ModalErrorBoundary>
+        {activeModal === 'emotions' && <EmotionsModal />}
+        {activeModal === 'phone' && <SunnyPhone />}
+        {activeModal === 'career' && <CareerModal />}
+        {activeModal === 'cooking' && <CookingModal />}
+        {activeModal === 'missions' && <MissionsModal />}
+        {activeModal === 'furniture' && <FurnitureModal />}
+        {activeModal === 'budget' && <BudgetModal />}
+        {activeModal === 'npcs' && <NpcModal />}
+        {(activeModal === 'baby_name' || activeModal === 'birth_bag' || activeModal === 'season2_end') && (
+          <Season2Modals />
+        )}
+      </ModalErrorBoundary>
 
       {/* Akhir Musim 1 Celebration Modal */}
       {activeModal === 'season1_end' && (
@@ -456,10 +539,10 @@ export default function App() {
       )}
 
       {/* Story / Event Cards / Drama / After-Work Chats */}
-      {!showIntro && <StoryModal />}
+      {!showIntro && !v1UiBlocking && activeScene && <StoryModal />}
 
       {/* Interactive Spotlight Tour / Progressive Onboarding */}
-      {!showIntro && <SpotlightTour />}
+      {!showIntro && !v1UiBlocking && <SpotlightTour />}
 
       {/* Opening 15s Cinematic Intro Video */}
       <IntroCinematic open={showIntro} worldCode={worldCode} onFinish={() => setShowIntro(false)} />
